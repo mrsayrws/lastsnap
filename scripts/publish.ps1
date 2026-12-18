@@ -179,7 +179,7 @@ foreach ($file in @("LastSnap-Setup-0.1.0.exe", "LastSnap.exe", "SHA256SUMS.txt"
             Invoke-GH DELETE "/repos/$Owner/$Repo/releases/assets/$($a.id)" | Out-Null
         }
     }
-    $uploadUrl = "$uploadBase?name=$([uri]::EscapeDataString($file))"
+    $uploadUrl = "${uploadBase}?name=$([uri]::EscapeDataString($file))"
     $null = Invoke-RestMethod -Method Post -Uri $uploadUrl -Headers $headers -ContentType "application/octet-stream" -InFile $path -TimeoutSec 300
     Write-Host "Uploaded $file ($([math]::Round((Get-Item $path).Length / 1MB, 2)) MB)"
 }
