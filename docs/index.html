@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LastSnap — The last screenshot app you'll ever need</title>
+  <meta id="metaDesc" name="description" content="LastSnap is a native Rust screenshot, annotation and OCR tool for Windows. Press Ctrl+Shift+S, mark it up in Arabic or English, and copy text out of any image — offline and in milliseconds.">
+  <meta name="theme-color" content="#08080a">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lastsnap-app.github.io/lastsnap/">
+  <meta property="og:title" content="LastSnap — The last screenshot app you'll ever need">
+  <meta property="og:description" content="Native Rust screenshot, annotation and OCR tool for Windows. Free, open source, offline.">
+  <meta property="og:image" content="https://lastsnap-app.github.io/lastsnap/assets/screens/editor-dark.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://lastsnap-app.github.io/lastsnap/">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Set theme and language before first paint so there is no flash.
+    (function () {
+      try {
+        var t = localStorage.getItem('lastsnap-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+        if (localStorage.getItem('lastsnap-lang') === 'ar') {
+          document.documentElement.lang = 'ar';
+          document.documentElement.dir = 'rtl';
+        }
+        document.documentElement.classList.add('js');
+      } catch (e) {}
+    })();
+  </script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+  <!-- Icon sprite -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-capture" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.4"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/><path d="M15 5l4 4"/></symbol>
+    <symbol id="i-scan-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h10M7 12h10M7 16h6"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M8 11h8M8 15h5"/></symbol>
+    <symbol id="i-lang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9M8.5 3v2M11 5c-.5 3.5-2.8 6.5-6 8M6.5 8.5c1 2 2.7 3.6 4.8 4.5"/><path d="M13 20l4-9 4 9M14.5 17h5"/></symbol>
+    <symbol id="i-half" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8.3L12 13l8.7-4.7M12 13v9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.8"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-5-6-5M12 19h8"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 7a3.5 3.5 0 0 0 6 0L7 7zM17 7l-3 7a3.5 3.5 0 0 0 6 0l-3-7z"/></symbol>
+  </svg>
+
+  <header class="site-header" id="siteHeader">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="#top">
+        <img src="assets/icon.png" width="32" height="32" alt="">
+        <span>LastSnap</span>
+      </a>
+      <div class="nav-links">
+        <a href="#film" data-i18n="nav.film">Film</a>
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#tour" data-i18n="nav.tour">Screenshots</a>
+        <a href="#shortcuts" data-i18n="nav.shortcuts">Shortcuts</a>
+        <a href="#installer" data-i18n="nav.installer">Installer</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+      </div>
+      <div class="nav-actions">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Switch theme" title="Switch theme" data-i18n-aria="theme.toggle" data-i18n-title="theme.toggle">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" id="langEn" lang="en" aria-pressed="true">EN</button>
+          <button type="button" id="langAr" lang="ar" aria-pressed="false" class="ar">عربي</button>
+        </div>
+        <a class="icon-btn nav-gh" href="https://github.com/lastsnap-app/lastsnap" aria-label="LastSnap on GitHub" title="GitHub" data-i18n-aria="nav.github" data-i18n-title="nav.github">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+        </a>
+        <a class="btn btn-primary btn-sm nav-download" href="#download">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-download"/></svg>
+          <span data-i18n="nav.download">Download</span>
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- ============================== HERO ============================== -->
+    <section class="hero" id="top">
+      <div class="hero-inner">
+        <span class="pill">
+          <span class="dot"></span>
+          <span data-i18n="hero.badge">v0.1.0 · Windows 10 &amp; 11 · Free &amp; open source</span>
+        </span>
+        <h1>
+          <span data-i18n="hero.t1">The last screenshot app</span><br>
+          <span class="dim" data-i18n="hero.t2">you'll ever need.</span>
+        </h1>
+        <p class="lede" data-i18n="hero.sub">LastSnap is a native Rust screenshot, annotation and OCR tool for Windows. Press Ctrl+Shift+S, drag a region, mark it up in Arabic or English, and copy the text straight out of any image — in milliseconds, completely offline.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+            <span data-i18n="hero.download">Download for Windows</span>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap.exe">
+            <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+            <span data-i18n="hero.portable">Portable .exe</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/lastsnap-app/lastsnap">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+            <span data-i18n="hero.source">View source</span>
+          </a>
+        </div>
+        <div class="hero-meta">
+          <span><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span data-i18n="hero.m1">15 MB installer</span></span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="hero.m2">No admin rights</span></span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span data-i18n="hero.m3">No account, no cloud</span></span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-half"/></svg><span data-i18n="hero.m4">Dark &amp; light themes</span></span>
+        </div>
+      </div>
+
+      <div class="hero-stage">
+        <div class="floater floater-capture">
+          <span class="keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></span>
+          <span data-i18n="hero.chip.capture">Capture region</span>
+        </div>
+        <div class="floater floater-ocr">
+          <span class="pulse"></span>
+          <span>
+            <span data-i18n="hero.chip.ocr">Offline OCR · Arabic (Saudi Arabia)</span>
+            <small><b>367 ms</b> · <span data-i18n="hero.chip.ocr2">17 lines ready to copy</span></small>
+          </span>
+        </div>
+        <div class="hero-shot">
+          <img id="heroImg" src="assets/screens/editor-dark.png" data-dark="assets/screens/editor-dark.png" data-light="assets/screens/editor-light.png" width="1180" height="780" alt="LastSnap editor showing an annotated quarterly report with an open OCR text panel" data-i18n-alt="hero.alt">
+        </div>
+        <div class="hero-peek">
+          <img src="assets/screens/clipboard-palette.png" width="700" height="548" alt="LastSnap clipboard palette with recent text and image clips" data-i18n-alt="hero.palette.alt" loading="lazy">
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== STATS ============================= -->
+    <div class="stats" role="list">
+      <div class="stats-grid">
+        <div class="stat reveal" role="listitem">
+          <div class="stat-num">15 MB</div>
+          <div class="stat-label" data-i18n="stats.1l">One-click installer, installed for your user — no admin prompt.</div>
+        </div>
+        <div class="stat reveal" role="listitem">
+          <div class="stat-num">0.37 s</div>
+          <div class="stat-label" data-i18n="stats.2l">Arabic OCR on a full report page, measured on a real capture.</div>
+        </div>
+        <div class="stat reveal" role="listitem">
+          <div class="stat-num">100%</div>
+          <div class="stat-label" data-i18n="stats.3l">Offline. Windows OCR runs on your PC — nothing is uploaded.</div>
+        </div>
+        <div class="stat reveal" role="listitem">
+          <div class="stat-num">0</div>
+          <div class="stat-label" data-i18n="stats.4l">Electron, browsers or runtimes to download. Just native Rust and Win32.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== FILM ============================== -->
+    <section class="section" id="film">
+      <div class="container">
+        <div class="section-head center reveal">
+          <span class="kicker" data-i18n="film.kicker">Launch film</span>
+          <h2 data-i18n="film.title">Thirty seconds. The whole app.</h2>
+        </div>
+        <div class="film-frame reveal">
+          <video id="filmVideo" controls muted playsinline preload="none" poster="assets/demo-poster.jpg" width="1920" height="1080" aria-label="LastSnap launch film">
+            <source src="assets/demo.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="film-meta reveal">
+          <span data-i18n="film.meta">0:30 · 1080p30 · Every frame rendered from the real v0.1.0 app</span>
+          <a href="assets/demo.mp4" download data-i18n="film.download">Download the MP4 (5 MB)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== FEATURES ========================== -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="features.kicker">Everything in one shortcut</span>
+          <h2 data-i18n="features.title">Small app. Serious tool.</h2>
+          <p data-i18n="features.sub">Built from scratch to feel instant, look like it belongs on Windows, and stay out of your way.</p>
+        </div>
+
+        <div class="showcase-grid">
+          <article class="card reveal">
+            <div class="card-media capture">
+              <img src="assets/screens/capture-overlay.png" width="1600" height="1000" alt="LastSnap region capture overlay with a selected report window and pixel dimensions" data-i18n-alt="f.cap.alt" loading="lazy">
+            </div>
+            <div class="card-body">
+              <span class="card-tag" data-i18n="f.cap.tag">01 · Capture</span>
+              <h3 data-i18n="f.cap.title">Capture a region in one shortcut</h3>
+              <p data-i18n="f.cap.text">Ctrl+Shift+S dims the screen, shows pixel dimensions as you drag, and opens the editor the moment you release. Multi-monitor and high-DPI aware.</p>
+            </div>
+          </article>
+
+          <article class="card reveal">
+            <div class="card-media palette">
+              <img src="assets/screens/clipboard-palette.png" width="700" height="548" alt="LastSnap clipboard palette overlaying the desktop with a list of recent text and image clips" data-i18n-alt="f.pal.alt" loading="lazy">
+            </div>
+            <div class="card-body">
+              <span class="card-tag" data-i18n="f.pal.tag">02 · Clipboard</span>
+              <h3 data-i18n="f.pal.title">A clipboard you'll actually use</h3>
+              <p data-i18n="f.pal.text">Every text and image clip lands in a searchable history. Press Ctrl+Shift+V anywhere for a fast Rust palette — or let LastSnap take over Ctrl+V.</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="tiles">
+          <article class="tile reveal">
+            <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg></div>
+            <h3 data-i18n="f.annotate.t">Annotation that keeps up</h3>
+            <p data-i18n="f.annotate.d">Pen, arrow, rectangle, ellipse, highlight, pixel blur, numbered step badges, crop and text — with colour swatches, live stroke controls and full undo.</p>
+          </article>
+          <article class="tile reveal">
+            <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-scan-text"/></svg></div>
+            <h3 data-i18n="f.ocr.t">Text right out of the picture</h3>
+            <p data-i18n="f.ocr.d">The OCR engine built into Windows reads every language pack installed on your PC, picks the best match automatically, and hands you clean text or copyable OCR boxes.</p>
+          </article>
+          <article class="tile reveal">
+            <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-lang"/></svg></div>
+            <h3 data-i18n="f.arabic.t">Arabic &amp; English, shaped properly</h3>
+            <p data-i18n="f.arabic.d">Cosmic Text shaping means right-to-left Arabic, mixed-script lines and emoji render the way they should — in annotations, inputs and OCR results alike.</p>
+          </article>
+          <article class="tile reveal">
+            <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-half"/></svg></div>
+            <h3 data-i18n="f.design.t">Monochrome, made with care</h3>
+            <p data-i18n="f.design.d">Hand-painted icons, a custom title bar, crisp dark and light themes and zero clutter. The interface stays black, white and grey so your screenshot is the star.</p>
+          </article>
+          <article class="tile reveal">
+            <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></div>
+            <h3 data-i18n="f.native.t">Native Rust. No heavyweight runtime.</h3>
+            <p data-i18n="f.native.d">No Electron, no bundled browser, no background telemetry. Capture talks to Win32 GDI directly and the whole app fits in a 9.4 MB executable.</p>
+          </article>
+          <article class="tile reveal">
+            <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></div>
+            <h3 data-i18n="f.setup.t">An installer that respects your PC</h3>
+            <p data-i18n="f.setup.d">Per-user install with no admin prompt. Optionally take over Print Screen, adopt LastSnap as your image viewer, remove Snipping Tool or Photos, and uninstall cleanly.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== TOUR ============================== -->
+    <section class="section section-soft" id="tour">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="tour.kicker">Take a look</span>
+          <h2 data-i18n="tour.title">Made to feel at home on Windows.</h2>
+          <p data-i18n="tour.sub">Real screenshots of LastSnap v0.1.0 in dark and light themes. Switch the site theme to see both.</p>
+        </div>
+
+        <div class="reveal">
+          <div class="tour-top">
+            <div class="tabs" role="tablist" aria-label="Screenshot gallery">
+              <button type="button" role="tab" id="tabApp" aria-selected="true" data-group="app" data-i18n="tour.tab.app">The app</button>
+              <button type="button" role="tab" id="tabSetup" aria-selected="false" data-group="setup" data-i18n="tour.tab.setup">Installer</button>
+            </div>
+            <span class="tour-hint">
+              <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              <span data-i18n="tour.hint">Click any image to open it full size</span>
+            </span>
+          </div>
+
+          <div class="stage" id="stage">
+            <span class="stage-count" id="stageCount">1 / 6</span>
+            <button class="stage-nav prev" id="stagePrev" type="button" aria-label="Previous screenshot" data-i18n-aria="tour.prev">
+              <svg class="icon" aria-hidden="true"><use href="#i-chev-left"/></svg>
+            </button>
+            <img class="stage-img" id="stageImg" src="assets/screens/editor-dark.png" width="1180" height="780" alt="">
+            <button class="stage-nav next" id="stageNext" type="button" aria-label="Next screenshot" data-i18n-aria="tour.next">
+              <svg class="icon" aria-hidden="true"><use href="#i-chev-right"/></svg>
+            </button>
+          </div>
+
+          <div class="viewer-bar">
+            <p class="viewer-caption" id="stageCaption"></p>
+            <div class="thumbs" id="thumbs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== SHORTCUTS ========================= -->
+    <section class="section" id="shortcuts">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker" data-i18n="shortcuts.kicker">Muscle memory</span>
+          <h2 data-i18n="shortcuts.title">Learn it in ten seconds.</h2>
+          <p data-i18n="shortcuts.sub">Two global shortcuts run the whole app. Inside the editor, every tool is a single key away.</p>
+        </div>
+
+        <div class="shortcut-layout">
+          <div class="hotkeys">
+            <div class="hotkey reveal">
+              <div class="hotkey-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></div>
+              <div>
+                <h3 data-i18n="sc.hk1.t">Capture region</h3>
+                <p data-i18n="sc.hk1.d">Dim the screen, drag a region, then annotate, OCR, copy or save it in the editor.</p>
+              </div>
+            </div>
+            <div class="hotkey reveal">
+              <div class="hotkey-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd></div>
+              <div>
+                <h3 data-i18n="sc.hk2.t">Clipboard palette</h3>
+                <p data-i18n="sc.hk2.d">Search, preview and paste any recent text or image clip — in any app, any time.</p>
+              </div>
+            </div>
+            <div class="hotkey reveal">
+              <div class="hotkey-keys"><kbd>Print Screen</kbd></div>
+              <div>
+                <h3><span data-i18n="sc.hk3.t">Capture with Print Screen</span> <span class="opt-tag" style="display:inline-block;vertical-align:2px;margin-inline-start:6px" data-i18n="sc.optional">Optional</span></h3>
+                <p data-i18n="sc.hk3.d">Off by default. A switch in Setup hands Print Screen to LastSnap and turns Windows' own snip off.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card reveal">
+            <h3 class="panel-title" data-i18n="sc.tools.title">Editor tools</h3>
+            <div class="tool-keys">
+              <div class="tool-key"><kbd>V</kbd><span data-i18n="sc.tool.select">Select</span></div>
+              <div class="tool-key"><kbd>P</kbd><span data-i18n="sc.tool.pen">Pen</span></div>
+              <div class="tool-key"><kbd>A</kbd><span data-i18n="sc.tool.arrow">Arrow</span></div>
+              <div class="tool-key"><kbd>R</kbd><span data-i18n="sc.tool.rect">Rectangle</span></div>
+              <div class="tool-key"><kbd>O</kbd><span data-i18n="sc.tool.ellipse">Ellipse</span></div>
+              <div class="tool-key"><kbd>H</kbd><span data-i18n="sc.tool.highlight">Highlight</span></div>
+              <div class="tool-key"><kbd>B</kbd><span data-i18n="sc.tool.blur">Blur</span></div>
+              <div class="tool-key"><kbd>T</kbd><span data-i18n="sc.tool.text">Text</span></div>
+              <div class="tool-key"><kbd>N</kbd><span data-i18n="sc.tool.step">Step badge</span></div>
+              <div class="tool-key"><kbd>C</kbd><span data-i18n="sc.tool.crop">Crop</span></div>
+            </div>
+
+            <h3 class="panel-title" data-i18n="sc.cmd.title">Commands</h3>
+            <div class="sc-list">
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.copy">Copy marked-up image to clipboard</span>
+                <span class="sc-keys"><kbd>Ctrl</kbd><span class="sc-plus">+</span><kbd>C</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.save">Save PNG to your save folder</span>
+                <span class="sc-keys"><kbd>Ctrl</kbd><span class="sc-plus">+</span><kbd>S</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.saveas">Save as… to a file you choose (PNG)</span>
+                <span class="sc-keys"><kbd>Ctrl</kbd><span class="sc-plus">+</span><kbd>Shift</kbd><span class="sc-plus">+</span><kbd>E</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.undo">Undo</span>
+                <span class="sc-keys"><kbd>Ctrl</kbd><span class="sc-plus">+</span><kbd>Z</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.redo">Redo</span>
+                <span class="sc-keys"><kbd>Ctrl</kbd><span class="sc-plus">+</span><kbd>Shift</kbd><span class="sc-plus">+</span><kbd>Z</kbd><span class="sc-or">/</span><kbd>Ctrl</kbd><span class="sc-plus">+</span><kbd>Y</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.delete">Remove the selected annotation</span>
+                <span class="sc-keys"><kbd>Delete</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.enter">Confirm text or crop</span>
+                <span class="sc-keys"><kbd>Enter</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.esc">Cancel a drawing, deselect, or close the editor</span>
+                <span class="sc-keys"><kbd>Esc</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.zoom">Zoom the canvas · pan with the middle mouse button</span>
+                <span class="sc-keys"><kbd>Scroll</kbd></span>
+              </div>
+              <div class="sc-row">
+                <span class="sc-label" data-i18n="sc.cmd.search">Search your clipboard (in the app)</span>
+                <span class="sc-keys"><kbd>Ctrl</kbd><span class="sc-plus">+</span><kbd>F</kbd></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== INSTALLER ========================= -->
+    <section class="section section-soft" id="installer">
+      <div class="container">
+        <div class="installer-grid">
+          <div>
+            <div class="section-head reveal" style="margin-bottom:0">
+              <span class="kicker" data-i18n="installer.kicker">Installer</span>
+              <h2 data-i18n="installer.title">Set up once. Forget it's there.</h2>
+              <p data-i18n="installer.sub">A single 15 MB executable built with the same care as the app. It installs for your Windows account into %LOCALAPPDATA%\Programs\LastSnap — no UAC prompt, no admin account.</p>
+            </div>
+
+            <div class="opt-list reveal">
+              <div class="opt">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o1.t">Launch at startup</strong><span data-i18n="inst.o1.d">Starts quietly in the tray when you sign in to Windows.</span></span>
+              </div>
+              <div class="opt">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o2.t">Keep running in the tray</strong><span data-i18n="inst.o2.d">Closing the window hides it, so Ctrl+Shift+S keeps working.</span></span>
+              </div>
+              <div class="opt">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o3.t">Desktop shortcut</strong><span data-i18n="inst.o3.d">Puts a LastSnap icon on your desktop.</span></span>
+              </div>
+              <div class="opt">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o4.t">Print Screen key</strong><span data-i18n="inst.o4.d">Lets Print Screen start a LastSnap capture and switches Windows' own snip hotkey off.</span></span>
+                <span class="opt-tag" data-i18n="inst.tag.recommended">Recommended</span>
+              </div>
+              <div class="opt optional">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o5.t">Ctrl+V clipboard palette</strong><span data-i18n="inst.o5.d">Swaps plain paste for LastSnap's fast palette in every app. Ctrl+Shift+V always works either way.</span></span>
+                <span class="opt-tag" data-i18n="inst.tag.optional">Optional</span>
+              </div>
+              <div class="opt optional">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o6.t">Use LastSnap for images</strong><span data-i18n="inst.o6.d">Adds LastSnap to “Open with” and registers it for PNG, JPG, BMP, WebP and GIF, then offers to open Default apps so you can confirm the choice.</span></span>
+                <span class="opt-tag" data-i18n="inst.tag.optional">Optional</span>
+              </div>
+              <div class="opt optional">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o7.t">Remove Windows Snipping Tool or Photos</strong><span data-i18n="inst.o7.d">Shown only when those Store apps are actually installed, and never ticked by default.</span></span>
+                <span class="opt-tag" data-i18n="inst.tag.optional">Optional</span>
+              </div>
+            </div>
+
+            <div class="cli reveal" aria-label="Command line options">
+              <div class="cli-title">setup.exe — command line</div>
+              <div class="cli-row"><code>--silent</code><span data-i18n="inst.cli1">Unattended install using the recommended defaults.</span></div>
+              <div class="cli-row"><code>--dir &lt;path&gt;</code><span data-i18n="inst.cli2">Install into a folder of your choice.</span></div>
+              <div class="cli-row"><code>--uninstall</code><span data-i18n="inst.cli3">Remove LastSnap, or run Uninstall.exe from the install folder.</span></div>
+              <div class="cli-row"><code>--keep-settings</code><span data-i18n="inst.cli4">Keep your theme, OCR languages and save folder while uninstalling.</span></div>
+            </div>
+          </div>
+
+          <div class="installer-visual reveal">
+            <figure>
+              <div class="shot-frame">
+                <img src="assets/screens/installer.png" width="820" height="720" alt="LastSnap Setup showing install location, startup options and the optional Windows replacements" data-i18n-alt="shot.installer" loading="lazy">
+              </div>
+              <figcaption data-i18n="inst.cap1">Setup — one page, every option in plain words.</figcaption>
+            </figure>
+            <figure>
+              <div class="shot-frame">
+                <img src="assets/screens/installer-tools.png" width="820" height="720" alt="LastSnap Setup scrolled to Print Screen, Ctrl+V palette, image viewer and Snipping Tool options" data-i18n-alt="shot.installerTools" loading="lazy">
+              </div>
+              <figcaption data-i18n="inst.cap2">Optional extras — including replacing Snipping Tool and Photos when they're installed.</figcaption>
+            </figure>
+            <figure>
+              <div class="shot-frame">
+                <img src="assets/screens/installer-done.png" width="820" height="720" alt="LastSnap Setup finished page with Launch LastSnap now and Open Default apps checkboxes" data-i18n-alt="shot.installerDone" loading="lazy">
+              </div>
+              <figcaption data-i18n="inst.cap3">Ready in under a second — launch now and optionally pick LastSnap in Default apps.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== DOWNLOAD ========================== -->
+    <section class="section" id="download" style="padding-bottom: 96px">
+      <div class="container">
+        <div class="download-panel reveal">
+          <div class="download-grid">
+            <div>
+              <span class="kicker" data-i18n="download.kicker">Download</span>
+              <h2 data-i18n="download.title">Try LastSnap v0.1.0</h2>
+              <p class="lede" style="margin:20px 0 0;max-width:none" data-i18n="download.sub">Free and open source under the MIT licence. For 64-bit Windows 10 and Windows 11.</p>
+              <div class="download-app">
+                <img src="assets/icon.png" width="52" height="52" alt="">
+                <div>
+                  <strong>LastSnap for Windows</strong>
+                  <span data-i18n="download.appmeta">Version 0.1.0 · x64 · English &amp; Arabic</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="dl-cards">
+                <a class="dl-card" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe">
+                  <span class="dl-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
+                  <span>
+                    <h3 data-i18n="download.card1.t">Installer — recommended</h3>
+                    <p>LastSnap-Setup-0.1.0.exe · 15.3 MB · <span data-i18n="download.card1.d">shortcuts, startup option, viewer registration and uninstaller</span></p>
+                  </span>
+                  <svg class="icon arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+                </a>
+                <a class="dl-card alt" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap.exe">
+                  <span class="dl-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg></span>
+                  <span>
+                    <h3 data-i18n="download.card2.t">Portable app</h3>
+                    <p>LastSnap.exe · 9.4 MB · <span data-i18n="download.card2.d">just the executable, run it from any folder</span></p>
+                  </span>
+                  <svg class="icon arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+                </a>
+              </div>
+              <div class="dl-meta">
+                <a href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/SHA256SUMS.txt">
+                  <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+                  <span data-i18n="download.sums">SHA-256 checksums</span>
+                </a>
+                <a href="https://github.com/lastsnap-app/lastsnap/releases">
+                  <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+                  <span data-i18n="download.release">All releases &amp; notes</span>
+                </a>
+              </div>
+              <p class="dl-note" data-i18n="download.note">LastSnap isn't code-signed yet, so Windows SmartScreen may warn on first launch — choose “More info” → “Run anyway”. Every release includes SHA-256 checksums and the full source.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== FAQ =============================== -->
+    <section class="section section-soft" id="faq">
+      <div class="container">
+        <div class="section-head center reveal">
+          <span class="kicker" data-i18n="faq.kicker">Questions</span>
+          <h2 data-i18n="faq.title">Good to know.</h2>
+        </div>
+        <div class="faq reveal">
+          <details open>
+            <summary><span data-i18n="faq.q1">Is LastSnap really native?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a1">Yes. It's written in Rust, with eframe/egui for the interface, Win32 GDI for screen capture and Windows.Media.Ocr for text recognition. There is no Electron, Chromium, WebView2 or Python runtime — the app is one 9.4 MB executable.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q2">Does it work in Arabic?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a2">Yes. Text annotations and inputs are shaped with Cosmic Text, so Arabic letters join correctly and mixed Arabic/English lines read right-to-left as expected. OCR automatically picks an installed Arabic language pack (ar-SA on our test machine) and returns the extracted lines ready to copy.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q3">Does OCR need an internet connection?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a3">No. LastSnap uses the OCR engine that ships with Windows, so recognition runs entirely on your PC and supports every OCR language installed there. Add more under Windows Settings → Time &amp; language → Language &amp; region.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q4">Where are my screenshots saved?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a4">Only where you tell it to. Images are saved when you press Save, Save as…, or turn on auto-save. The default folder is Pictures\LastSnap and you can change it in Settings. Clipboard history and editor undo live in memory only.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q5">Will uninstalling leave junk behind?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a5">No. The uninstaller removes the program files, Start Menu and desktop shortcuts, the startup entry, image-viewer registration and the Print Screen takeover (restoring Windows' own snip shortcut), then deletes itself. Your settings in %APPDATA%\LastSnap are removed too unless you tick “Keep my LastSnap settings”.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q6">What happens if I let it replace Ctrl+V?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a6">LastSnap installs a low-level keyboard hook that opens its clipboard palette on Ctrl+V, while Ctrl+Shift+V always opens it anyway. You can switch the takeover off at any time in Settings, or leave it unchecked during setup.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q7">Can Setup remove Snipping Tool or Photos?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a7">Only if you ask it to. Those checkboxes exist for people who want LastSnap to be their one screenshot or image tool, they're off by default, and they only appear when the matching Microsoft Store app is installed. LastSnap never removes them silently.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q8">Does LastSnap send anything to the internet?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a8">No. There is no telemetry, no analytics and no auto-updater phoning home. The only network activity is when you click a link such as GitHub or this website.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#top">
+            <img src="assets/icon.png" width="32" height="32" alt="">
+            <span>LastSnap</span>
+          </a>
+          <p data-i18n="footer.tagline">The last screenshot app you'll ever need. Native Rust, offline OCR, monochrome by design.</p>
+        </div>
+        <div class="footer-cols">
+          <div class="footer-col">
+            <h4 data-i18n="footer.col.product">Product</h4>
+            <a href="#features" data-i18n="nav.features">Features</a>
+            <a href="#tour" data-i18n="nav.tour">Screenshots</a>
+            <a href="#shortcuts" data-i18n="nav.shortcuts">Shortcuts</a>
+            <a href="#installer" data-i18n="nav.installer">Installer</a>
+            <a href="#faq" data-i18n="nav.faq">FAQ</a>
+          </div>
+          <div class="footer-col">
+            <h4 data-i18n="footer.col.resources">Resources</h4>
+            <a href="https://github.com/lastsnap-app/lastsnap" data-i18n="footer.link.github">Source code</a>
+            <a href="https://github.com/lastsnap-app/lastsnap/releases" data-i18n="footer.link.releases">Releases</a>
+            <a href="https://github.com/lastsnap-app/lastsnap/issues" data-i18n="footer.link.issues">Report an issue</a>
+            <a href="https://github.com/lastsnap-app/lastsnap/blob/main/LICENSE" data-i18n="footer.link.license">MIT License</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span data-i18n="footer.rights">© 2026 LastSnap contributors · Released under the MIT License.</span>
+        <span data-i18n="footer.built">Built with Rust on Windows. Everything stays on your PC.</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close preview">
+      <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+    <img id="lightboxImg" alt="">
+  </div>
+</body>
+</html>

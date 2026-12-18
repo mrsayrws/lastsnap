@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LastSnap — launch film (30s, 1920×1080)</title>
+<style>
+  :root {
+    --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+    --sans: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --bg: #08080a;
+    --ink: #f5f5f7;
+    --dim: #8b8b97;
+    --muted: #5f5f6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #08080a; overflow: hidden; }
+  .stage {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--bg); color: var(--ink); font-family: var(--sans);
+    -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+  }
+  .beat { position: absolute; inset: 0; opacity: 0; visibility: hidden; overflow: hidden; }
+  .clip { display: block; overflow: hidden; padding-bottom: .09em; margin-bottom: -.09em; }
+  .clip > span { display: block; will-change: transform; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 16px;
+    font-family: var(--mono); font-size: 22px; font-weight: 500;
+    letter-spacing: .24em; text-transform: uppercase; color: var(--dim);
+  }
+  .kicker::before { content: ""; width: 44px; height: 2px; background: currentColor; }
+  kbd {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 56px; min-width: 56px; padding: 0 19px; border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, .22); border-bottom: 3px solid rgba(0, 0, 0, .65);
+    background: #17171c; color: #f5f5f7; font-family: var(--mono); font-size: 27px; font-weight: 600;
+    line-height: 1; box-shadow: 0 3px 0 #030304, inset 0 1px 0 rgba(255, 255, 255, .09);
+    white-space: nowrap; will-change: transform, opacity;
+  }
+  kbd.sm { height: 40px; min-width: 40px; padding: 0 12px; font-size: 19px; border-radius: 10px; border-bottom-width: 2px; }
+  .kbds { display: inline-flex; gap: 10px; }
+  .glass {
+    background: rgba(15, 15, 18, .74); border: 1px solid rgba(255, 255, 255, .13);
+    -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
+    box-shadow: 0 40px 100px -36px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .09);
+  }
+  .pulse { width: 14px; height: 14px; border-radius: 50%; background: #f5f5f7; box-shadow: 0 0 0 6px rgba(255, 255, 255, .12); flex: none; }
+  .shot {
+    border-radius: 24px; border: 1px solid rgba(255, 255, 255, .14); background: #101013; padding: 11px;
+    box-shadow: 0 90px 190px -50px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .55);
+    will-change: transform, opacity;
+  }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 15px; }
+
+  /* ============================== BEAT 1 ============================== */
+  .b1 { background: radial-gradient(1250px 720px at 50% 30%, rgba(255, 255, 255, .075), transparent 66%), #08080a; }
+  .b1-grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px);
+    background-size: 96px 96px;
+    -webkit-mask-image: radial-gradient(1000px 640px at 50% 44%, #000 22%, transparent 82%);
+    mask-image: radial-gradient(1000px 640px at 50% 44%, #000 22%, transparent 82%);
+  }
+  .b1-top { position: absolute; left: 74px; right: 74px; top: 52px; display: flex; justify-content: space-between; align-items: center; }
+  .brandline { display: flex; align-items: center; gap: 14px; font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  .brandline img { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .8); }
+  .b1-ver { font-size: 23px; color: var(--dim); font-weight: 500; }
+  .b1-center { position: absolute; left: 0; right: 0; top: 305px; text-align: center; padding: 0 80px; }
+  .b1-eyebrow { font-family: var(--mono); font-size: 23px; letter-spacing: .3em; color: var(--dim); margin-bottom: 38px; }
+  .b1-title { margin: 0; font-size: 156px; font-weight: 700; letter-spacing: -.052em; line-height: 1; white-space: nowrap; }
+  .b1-sub { margin-top: 50px; display: inline-flex; align-items: center; gap: 22px; font-size: 31px; color: #a9a9b6; }
+  .b1-foot { position: absolute; left: 0; right: 0; bottom: 50px; text-align: center; color: var(--muted); font-size: 23px; letter-spacing: .05em; }
+
+  /* ============================== BEAT 2 ============================== */
+  .b2 { background: radial-gradient(1000px 680px at 76% 48%, rgba(255, 255, 255, .06), transparent 68%), #08080a; }
+  .b2-shot { position: absolute; left: 752px; top: 158px; width: 1130px; z-index: 1; transform-origin: 100% 50%; }
+  .b2-copy { position: absolute; left: 98px; top: 190px; width: 632px; z-index: 3; }
+  .b2-h { margin: 26px 0 0; font-size: 120px; font-weight: 700; letter-spacing: -.052em; line-height: .9; }
+  .b2-p { margin: 40px 0 0; font-size: 29px; line-height: 1.55; color: #b1b1be; max-width: 590px; }
+  .b2-row { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .b2-chip {
+    display: inline-flex; align-items: center; gap: 12px; padding: 15px 22px; border-radius: 16px;
+    font-size: 24px; font-weight: 500; color: #e9e9ee; will-change: transform, opacity;
+  }
+  .b2-chip b { font-weight: 700; direction: ltr; }
+  .b2-chip .sub { color: var(--dim); font-weight: 500; }
+  .b2-chip.ar { font-size: 26px; }
+
+  /* ============================== BEAT 3 ============================== */
+  .b3 { background: radial-gradient(1000px 600px at 82% 70%, rgba(255, 255, 255, .055), transparent 65%), #08080a; }
+  .b3-head { position: absolute; left: 92px; top: 66px; }
+  .b3-h { margin: 22px 0 0; font-size: 100px; font-weight: 700; letter-spacing: -.048em; line-height: .98; }
+  .b3-h .dim { color: var(--dim); }
+  .b3-shot { position: absolute; left: 88px; top: 388px; width: 1004px; z-index: 1; }
+  .b3-ocr {
+    position: absolute; left: 1140px; top: 388px; width: 692px; height: 632px; border-radius: 26px; padding: 36px 40px 34px; z-index: 2; overflow: hidden;
+    will-change: transform, opacity;
+  }
+  .b3-ocr-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 22px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+  .b3-ocr-top .lbl { font-family: var(--mono); font-size: 18px; letter-spacing: .2em; color: var(--dim); }
+  .b3-ocr-top .ms { display: inline-flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 600; color: var(--ink); }
+  .b3-ocr-top .ms i { width: 9px; height: 9px; border-radius: 50%; background: #f5f5f7; box-shadow: 0 0 0 5px rgba(255, 255, 255, .13); }
+  .b3-lines { position: relative; padding-top: 16px; }
+  .b3-line { height: 52px; display: flex; align-items: center; font-size: 25px; color: #d3d3db; white-space: nowrap; will-change: transform, opacity; font-variant-numeric: tabular-nums; }
+  .b3-line.h1 { height: 64px; font-size: 40px; font-weight: 700; letter-spacing: -.025em; color: var(--ink); }
+  .b3-line.h2 { height: 50px; font-size: 22px; color: #8f8f9c; margin-bottom: 6px; }
+  .b3-line b { font-weight: 600; color: var(--ink); }
+  .b3-line .gap { display: inline-block; width: 22px; }
+  .b3-line.ar { font-size: 27px; direction: rtl; justify-content: flex-start; height: 60px; }
+  .b3-scan { position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); opacity: 0; }
+  .b3-ocr-foot { position: absolute; left: 40px; right: 40px; bottom: 30px; display: flex; align-items: center; justify-content: space-between; }
+  .b3-btn {
+    display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 24px; border-radius: 14px;
+    background: #f5f5f7; color: #09090b; font-size: 23px; font-weight: 700; will-change: transform, opacity;
+  }
+  .b3-meta { font-size: 21px; color: var(--dim); }
+
+  /* ============================== BEAT 4 (light) ============================== */
+  .b4 { background: #f4f4f6; color: #0b0b0e; }
+  .b4-grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(10, 10, 20, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(10, 10, 20, .05) 1px, transparent 1px);
+    background-size: 96px 96px;
+    -webkit-mask-image: radial-gradient(1100px 600px at 30% 0%, #000 10%, transparent 80%);
+    mask-image: radial-gradient(1100px 600px at 30% 0%, #000 10%, transparent 80%);
+  }
+  .b4-head { position: absolute; left: 74px; right: 74px; top: 52px; display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; z-index: 3; }
+  .b4 .kicker { color: #70707c; }
+  .b4-h { margin: 16px 0 0; font-size: 122px; font-weight: 700; letter-spacing: -.052em; line-height: .95; }
+  .b4-sub { margin: 0 0 10px; max-width: 560px; font-size: 29px; line-height: 1.5; color: #52525c; }
+  .b4-shot {
+    position: absolute; left: 68px; top: 292px; width: 1296px; z-index: 1; padding: 10px; border-radius: 24px;
+    background: #ffffff; border: 1px solid rgba(10, 10, 20, .1);
+    box-shadow: 0 80px 150px -50px rgba(15, 15, 25, .38), 0 20px 50px -24px rgba(15, 15, 25, .22);
+    transform-origin: 40% 40%; will-change: transform, opacity;
+  }
+  .b4-shot img { display: block; width: 100%; height: auto; border-radius: 15px; }
+  .b4-calls { position: absolute; left: 1408px; top: 292px; width: 446px; z-index: 2; display: flex; flex-direction: column; gap: 16px; }
+  .b4-call {
+    display: flex; align-items: center; gap: 20px; min-height: 114px; padding: 20px 22px; border-radius: 22px;
+    background: rgba(255, 255, 255, .82); border: 1px solid rgba(10, 10, 20, .09);
+    box-shadow: 0 26px 50px -28px rgba(15, 15, 25, .32), inset 0 1px 0 #ffffff;
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    will-change: transform, opacity;
+  }
+  .b4-num {
+    width: 52px; height: 52px; border-radius: 50%; background: #0b0b0e; color: #fafafb; flex: none;
+    display: grid; place-items: center; font-family: var(--mono); font-size: 21px; font-weight: 600;
+  }
+  .b4-call h4 { margin: 0 0 4px; font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+  .b4-call p { margin: 0; font-size: 20px; line-height: 1.4; color: #55555f; }
+  .b4-note { margin-top: 10px; padding-inline-start: 8px; font-size: 21px; line-height: 1.5; color: #75757f; will-change: transform, opacity; }
+  .b4-note span { display: block; font-family: var(--mono); font-size: 17px; letter-spacing: .04em; color: #2c2c36; margin-top: 4px; white-space: nowrap; }
+
+  /* ============================== BEAT 5 ============================== */
+  .b5 { background: radial-gradient(900px 600px at 72% 40%, rgba(255, 255, 255, .06), transparent 66%), #08080a; }
+  .b5-copy { position: absolute; left: 92px; top: 132px; width: 560px; z-index: 4; }
+  .b5-h { margin: 22px 0 0; font-size: 102px; font-weight: 700; letter-spacing: -.05em; line-height: .94; }
+  .b5-h .dim { color: var(--dim); }
+  .b5-keys { margin-top: 40px; display: flex; align-items: center; gap: 16px; }
+  .b5-keys span { font-size: 25px; color: var(--dim); margin-inline-start: 6px; }
+  .b5-p { margin: 30px 0 0; font-size: 27px; line-height: 1.55; color: #a9a9b6; }
+  .b5-shot { position: absolute; left: 834px; top: 168px; width: 1016px; z-index: 1; transform-origin: 60% 50%; }
+  .b5-palette {
+    position: absolute; left: 656px; top: 520px; width: 568px; z-index: 3; border-radius: 24px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .18); background: #0f0f12;
+    box-shadow: 0 80px 160px -40px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .1);
+    will-change: transform, opacity;
+  }
+  .b5-palette img { display: block; width: 100%; height: auto; }
+  .b5-badge {
+    position: absolute; left: 1290px; top: 858px; z-index: 4; display: inline-flex; align-items: center; gap: 12px;
+    padding: 16px 24px; border-radius: 16px; font-size: 23px; font-weight: 500; will-change: transform, opacity;
+  }
+  .b5-badge b { font-weight: 700; direction: ltr; }
+
+  /* ============================== BEAT 6 ============================== */
+  .b6 { background: radial-gradient(1100px 620px at 50% 44%, rgba(255, 255, 255, .065), transparent 66%), #08080a; }
+  .b6-head { position: absolute; left: 0; right: 0; top: 78px; text-align: center; }
+  .b6-h { margin: 18px 0 0; font-size: 100px; font-weight: 700; letter-spacing: -.05em; line-height: 1; }
+  .b6-h .dim { color: var(--dim); }
+  .b6-cards { position: absolute; left: 124px; top: 312px; display: grid; grid-template-columns: repeat(4, 400px); gap: 24px; }
+  .b6-card {
+    height: 504px; border-radius: 28px; padding: 40px 36px 38px; display: flex; flex-direction: column; justify-content: space-between;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .022));
+    border: 1px solid rgba(255, 255, 255, .11);
+    box-shadow: 0 60px 110px -55px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .1);
+    will-change: transform, opacity; position: relative; overflow: hidden;
+  }
+  .b6-card::before { content: ""; position: absolute; left: 36px; right: 36px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent); }
+  .b6-top { display: flex; align-items: baseline; gap: 10px; }
+  .b6-num { font-size: 122px; font-weight: 700; letter-spacing: -.055em; line-height: .9; font-variant-numeric: tabular-nums; }
+  .b6-unit { font-size: 42px; font-weight: 600; color: var(--dim); letter-spacing: -.02em; }
+  .b6-label { margin: 0 0 12px; font-size: 31px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+  .b6-desc { margin: 0; font-size: 22px; line-height: 1.5; color: #8f8f9c; }
+  .b6-foot { position: absolute; left: 0; right: 0; top: 876px; text-align: center; font-size: 22px; color: var(--muted); letter-spacing: .03em; }
+
+  /* ============================== BEAT 7 ============================== */
+  .b7 { background: radial-gradient(1000px 660px at 50% 36%, rgba(255, 255, 255, .1), transparent 68%), #08080a; }
+  .b7-grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255, 255, 255, .04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .04) 1px, transparent 1px);
+    background-size: 96px 96px;
+    -webkit-mask-image: radial-gradient(900px 620px at 50% 44%, #000 18%, transparent 82%);
+    mask-image: radial-gradient(900px 620px at 50% 44%, #000 18%, transparent 82%);
+  }
+  .b7-inner { position: absolute; left: 0; right: 0; top: 142px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .b7-icon { width: 124px; height: 124px; border-radius: 32px; box-shadow: 0 44px 90px -28px rgba(0, 0, 0, .95), 0 0 0 1px rgba(255, 255, 255, .12); will-change: transform, opacity; }
+  .b7-name { margin: 32px 0 0; font-size: 156px; font-weight: 700; letter-spacing: -.058em; line-height: 1; }
+  .b7-tag { margin-top: 26px; font-size: 46px; font-weight: 500; letter-spacing: -.022em; color: #b0b0bd; }
+  .b7-meta { margin-top: 36px; font-size: 26px; color: #7f7f8c; letter-spacing: .02em; }
+  .b7-url {
+    margin-top: 40px; display: inline-flex; align-items: center; gap: 16px; padding: 21px 36px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .17); background: rgba(255, 255, 255, .055);
+    font-size: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--ink);
+    will-change: transform, opacity;
+  }
+  .b7-url svg { width: 34px; height: 34px; fill: currentColor; }
+  .b7-foot { position: absolute; left: 0; right: 0; bottom: 58px; text-align: center; font-size: 23px; color: var(--muted); letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- BEAT 1 — 0.0 → 3.4 : hook -->
+  <section class="beat b1" id="b1">
+    <div class="b1-grid"></div>
+    <div class="b1-top">
+      <div class="brandline"><img src="../assets/icon.png" alt=""><span>LastSnap</span></div>
+      <div class="b1-ver">v0.1.0 · Windows 10 &amp; 11</div>
+    </div>
+    <div class="b1-center">
+      <div class="b1-eyebrow" id="b1-eyebrow">SCREENSHOT · ANNOTATE · OCR</div>
+      <h1 class="b1-title"><span class="clip" style="display:inline-block;vertical-align:top"><span id="b1-title">The last screenshot app</span></span></h1>
+      <div class="b1-sub" id="b1-sub">
+        <span class="kbds" id="b1-kbds"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></span>
+        <span>one shortcut, then nothing else to open</span>
+      </div>
+    </div>
+    <div class="b1-foot" id="b1-foot">Native Rust for Windows · free &amp; open source</div>
+  </section>
+
+  <!-- BEAT 2 — 3.4 → 7.4 : you'll ever need. -->
+  <section class="beat b2" id="b2">
+    <div class="b2-shot shot" id="b2-shot"><img src="../assets/screens/editor-dark.png" alt=""></div>
+    <div class="b2-copy">
+      <div class="kicker" id="b2-kicker">Editor</div>
+      <h2 class="b2-h">
+        <span class="clip"><span id="b2-l1">you'll ever</span></span>
+        <span class="clip"><span id="b2-l2">need.</span></span>
+      </h2>
+      <p class="b2-p" id="b2-p">One capture, one editor. Arrows, highlight, pixel blur, shaped Arabic &amp; English text and OCR that's already finished before you ask.</p>
+      <div class="b2-row" id="b2-row">
+        <span class="b2-chip glass"><b>Ctrl+C</b><span class="sub">Copy image</span></span>
+        <span class="b2-chip glass"><b>Ctrl+S</b><span class="sub">Save PNG</span></span>
+        <span class="b2-chip glass ar">نص عربي وإنجليزي متشكّل</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEAT 3 — 7.4 → 12.0 : capture + OCR -->
+  <section class="beat b3" id="b3">
+    <div class="b3-head">
+      <div class="kicker" id="b3-kicker">Capture → text</div>
+      <h2 class="b3-h">
+        <span class="clip"><span id="b3-l1">Drag a region.</span></span>
+        <span class="clip"><span id="b3-l2" class="dim">Copy the text.</span></span>
+      </h2>
+    </div>
+    <div class="b3-shot shot" id="b3-shot"><img src="../assets/screens/capture-overlay.png" alt=""></div>
+    <div class="b3-ocr glass" id="b3-ocr">
+      <div class="b3-ocr-top">
+        <span class="lbl">TEXT RECOGNITION</span>
+        <span class="ms"><i></i>Auto · Arabic (Saudi Arabia) · 367 ms</span>
+      </div>
+      <div class="b3-lines">
+        <div class="b3-line h1" data-ocr="0">Quarterly Report</div>
+        <div class="b3-line h2" data-ocr="1">Revenue, orders and growth for the fourth quarter of 2026</div>
+        <div class="b3-line" data-ocr="2"><span><b>$92,400</b><span class="gap"></span>+48% vs last quarter</span></div>
+        <div class="b3-line" data-ocr="3"><span><b>1,284</b><span class="gap"></span>+312 new orders</span></div>
+        <div class="b3-line" data-ocr="4"><span><b>3,910</b><span class="gap"></span>+27% returning</span></div>
+        <div class="b3-line" data-ocr="5"><span><b>Riyadh</b><span class="gap"></span>1,284<span class="gap"></span>$92,400<span class="gap"></span>+48%</span></div>
+        <div class="b3-line" data-ocr="6"><span><b>Jeddah</b><span class="gap"></span>842<span class="gap"></span>$61,250<span class="gap"></span>+31%</span></div>
+        <div class="b3-scan" id="b3-scan"></div>
+      </div>
+      <div class="b3-ocr-foot">
+        <span class="b3-btn" id="b3-btn">Copy text</span>
+        <span class="b3-meta" id="b3-meta">17 lines · auto language · no internet</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEAT 4 — 12.0 → 16.0 : annotate (light) -->
+  <section class="beat b4" id="b4">
+    <div class="b4-grid"></div>
+    <div class="b4-head">
+      <div>
+        <div class="kicker" id="b4-kicker">Annotate</div>
+        <h2 class="b4-h"><span class="clip"><span id="b4-h">Mark it up.</span></span></h2>
+      </div>
+      <p class="b4-sub" id="b4-sub">Four ways to say it — without leaving the screenshot. Then switch to Light or Dark whenever the mood changes.</p>
+    </div>
+    <div class="b4-shot" id="b4-shot"><img src="../assets/screens/editor-light.png" alt=""></div>
+    <div class="b4-calls">
+      <div class="b4-call" data-call="0"><span class="b4-num">01</span><div><h4>Arrow</h4><p>Point at the number that matters</p></div></div>
+      <div class="b4-call" data-call="1"><span class="b4-num">02</span><div><h4>Highlight</h4><p>A clean marker in one drag</p></div></div>
+      <div class="b4-call" data-call="2"><span class="b4-num">03</span><div><h4>Pixel blur</h4><p>Hide anything private</p></div></div>
+      <div class="b4-call" data-call="3"><span class="b4-num">04</span><div><h4>Shaped text</h4><p>Arabic + English, joined properly</p></div></div>
+      <div class="b4-note" id="b4-note">Every tool, one key: <span>V · P · A · R · O · H · B · T · N · C</span></div>
+    </div>
+  </section>
+
+  <!-- BEAT 5 — 16.0 → 20.0 : clipboard -->
+  <section class="beat b5" id="b5">
+    <div class="b5-copy">
+      <div class="kicker" id="b5-kicker">Clipboard</div>
+      <h2 class="b5-h">
+        <span class="clip"><span id="b5-l1">Everything</span></span>
+        <span class="clip"><span id="b5-l2">you copied.</span></span>
+        <span class="clip"><span id="b5-l3" class="dim">One shortcut</span></span>
+        <span class="clip"><span id="b5-l4" class="dim">away.</span></span>
+      </h2>
+      <div class="b5-keys" id="b5-keys">
+        <span class="kbds"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd></span>
+        <span>from any app</span>
+      </div>
+      <p class="b5-p" id="b5-p">Searchable text and image history, pinned favourites, and a palette that opens in a blink.</p>
+    </div>
+    <div class="b5-shot shot" id="b5-shot"><img src="../assets/screens/clipboard-dark.png" alt=""></div>
+    <div class="b5-palette" id="b5-palette"><img src="../assets/screens/clipboard-palette.png" alt=""></div>
+    <div class="b5-badge glass" id="b5-badge"><span class="pulse"></span><span><b>8</b> clips, kept in memory only</span></div>
+  </section>
+
+  <!-- BEAT 6 — 20.0 → 24.6 : numbers -->
+  <section class="beat b6" id="b6">
+    <div class="b6-head">
+      <div class="kicker" id="b6-kicker">Native Rust &amp; Win32</div>
+      <h2 class="b6-h"><span class="clip"><span id="b6-h">Small. Fast. <span class="dim">Offline.</span></span></span></h2>
+    </div>
+    <div class="b6-cards">
+      <div class="b6-card" data-card="0">
+        <div class="b6-top"><span class="b6-num" data-num="15">0</span><span class="b6-unit">MB</span></div>
+        <div><p class="b6-label">One-click installer</p><p class="b6-desc">Per-user setup. No admin rights, no UAC prompt.</p></div>
+      </div>
+      <div class="b6-card" data-card="1">
+        <div class="b6-top"><span class="b6-num" data-num="9.4">0</span><span class="b6-unit">MB</span></div>
+        <div><p class="b6-label">The whole app</p><p class="b6-desc">One native .exe. No Electron, no bundled browser.</p></div>
+      </div>
+      <div class="b6-card" data-card="2">
+        <div class="b6-top"><span class="b6-num" data-num="0.37">0</span><span class="b6-unit">s</span></div>
+        <div><p class="b6-label">Arabic OCR</p><p class="b6-desc">A full report page, measured on a real capture.</p></div>
+      </div>
+      <div class="b6-card" data-card="3">
+        <div class="b6-top"><span class="b6-num" data-num="0">0</span></div>
+        <div><p class="b6-label">Telemetry</p><p class="b6-desc">Offline by design. Nothing leaves your PC.</p></div>
+      </div>
+    </div>
+    <div class="b6-foot" id="b6-foot">LastSnap 0.1.0 for Windows · figures measured on the release build</div>
+  </section>
+
+  <!-- BEAT 7 — 24.6 → 30.0 : end card -->
+  <section class="beat b7" id="b7">
+    <div class="b7-grid"></div>
+    <div class="b7-inner">
+      <img class="b7-icon" id="b7-icon" src="../assets/icon.png" alt="">
+      <div class="b7-name"><span class="clip" style="display:inline-block;vertical-align:top"><span id="b7-name">LastSnap</span></span></div>
+      <div class="b7-tag" id="b7-tag">The last screenshot app you'll ever need.</div>
+      <div class="b7-meta" id="b7-meta">Free &amp; open source · MIT · Windows 10 &amp; 11 · English &amp; Arabic</div>
+      <div class="b7-url" id="b7-url">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.36.41.36 1.11.36 2.19 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        github.com/lastsnap-app/lastsnap
+      </div>
+    </div>
+    <div class="b7-foot" id="b7-foot">Download for Windows · lastsnap-app.github.io/lastsnap</div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var DURATION = 30;
+  var $ = function (id) { return document.getElementById(id); };
+  var qa = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  function clamp(v, a, b) { a = a === undefined ? 0 : a; b = b === undefined ? 1 : b; return Math.min(b, Math.max(a, v)); }
+  function prog(t, a, b) { return clamp((t - a) / (b - a)); }
+  function easeOut(x) { return 1 - Math.pow(1 - x, 3); }
+  function easeInOut(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function easeExpo(x) { return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); }
+  function backOut(x) { var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+  function tr(el, x, y, s, r) {
+    el.style.transform = 'translate(' + (x || 0).toFixed(2) + 'px,' + (y || 0).toFixed(2) + 'px)' + (s === undefined || s === null ? '' : ' scale(' + s.toFixed(4) + ')') + (r ? ' rotate(' + r.toFixed(3) + 'deg)' : '');
+  }
+  function show(el, o) { el.style.opacity = clamp(o).toFixed(3); }
+  function slideUp(el, t, a, b, dist) {
+    var p = easeExpo(prog(t, a, b));
+    el.style.transform = 'translateY(' + ((1 - p) * (dist || 108)) + '%)';
+    el.style.opacity = clamp(prog(t, a, a + (b - a) * .35)).toFixed(3);
+  }
+  function fadeRise(el, t, a, b, dist) {
+    var p = easeOut(prog(t, a, b));
+    show(el, p); tr(el, 0, (1 - p) * (dist === undefined ? 24 : dist));
+  }
+
+  var BEATS = [
+    { el: $('b1'), s: 0.0, e: 3.4 },
+    { el: $('b2'), s: 3.4, e: 7.4 },
+    { el: $('b3'), s: 7.4, e: 12.0 },
+    { el: $('b4'), s: 12.0, e: 16.0 },
+    { el: $('b5'), s: 16.0, e: 20.0 },
+    { el: $('b6'), s: 20.0, e: 24.6 },
+    { el: $('b7'), s: 24.6, e: 30.0 }
+  ];
+  var b1k = $('b1-kbds').children;
+  var b2k = $('b2-row').children;
+  var b3k = $('b3-shot');
+  var ocrLines = qa('.b3-line');
+  var b4c = qa('.b4-call');
+  var b5k = $('b5-keys').querySelectorAll('kbd');
+  var b6cards = qa('.b6-card');
+  var b6nums = qa('.b6-num');
+  var b7url = $('b7-url');
+
+  function seek(t) {
+    t = clamp(t, 0, DURATION);
+
+    // ---- beat visibility (cross-fades) ----
+    BEATS.forEach(function (b, i) {
+      var fin = i === 0 ? 1 : prog(t, b.s, b.s + 0.5);
+      var fout = i === BEATS.length - 1 ? 0 : prog(t, b.e - 0.42, b.e);
+      var o = (b.s === 0 ? 1 : easeInOut(fin)) * (1 - easeInOut(fout));
+      b.el.style.opacity = o.toFixed(3);
+      b.el.style.visibility = (o <= 0.002) ? 'hidden' : 'visible';
+      b.el.style.zIndex = (t >= b.s && t < b.e) ? 10 : 1;
+    });
+
+    // ================= BEAT 1 =================
+    (function () {
+      var p = easeOut(prog(t, .15, .8));
+      show($('b1-eyebrow'), p); tr($('b1-eyebrow'), 0, (1 - p) * 18);
+      slideUp($('b1-title'), t, .32, 1.22, 112);
+      var sub = easeOut(prog(t, 1.1, 1.65));
+      show($('b1-sub'), sub); tr($('b1-sub'), 0, (1 - sub) * 26);
+      for (var i = 0; i < b1k.length; i++) {
+        var kp = backOut(prog(t, 1.24 + i * .09, 1.62 + i * .09));
+        show(b1k[i], prog(t, 1.2 + i * .09, 1.4 + i * .09));
+        b1k[i].style.transform = 'translateY(' + ((1 - kp) * 26).toFixed(1) + 'px) scale(' + (0.8 + .2 * kp).toFixed(3) + ')';
+      }
+      var fp = prog(t, 1.75, 2.3);
+      show($('b1-foot'), fp);
+    })();
+
+    // ================= BEAT 2 =================
+    (function () {
+      var p = prog(t, 3.45, 4.6);
+      var pe = easeOut(p);
+      var drift = easeInOut(prog(t, 3.45, 7.4));
+      var sc = 1.04 - .04 * pe + drift * .02;
+      var x = (1 - pe) * 84;
+      var y = (1 - pe) * 24;
+      show($('b2-shot'), Math.min(1, prog(t, 3.45, 3.92) * 1.4));
+      tr($('b2-shot'), x, y, sc);
+      fadeRise($('b2-kicker'), t, 3.55, 4.05, 18);
+      slideUp($('b2-l1'), t, 3.62, 4.3, 112);
+      slideUp($('b2-l2'), t, 3.78, 4.46, 112);
+      fadeRise($('b2-p'), t, 4.18, 4.78, 26);
+      for (var i = 0; i < b2k.length; i++) {
+        var kp = easeOut(prog(t, 4.62 + i * .12, 5.12 + i * .12));
+        show(b2k[i], kp);
+        tr(b2k[i], 0, (1 - kp) * 24, .92 + .08 * kp);
+      }
+    })();
+
+    // ================= BEAT 3 =================
+    (function () {
+      fadeRise($('b3-kicker'), t, 7.5, 8.0, 16);
+      slideUp($('b3-l1'), t, 7.55, 8.2, 110);
+      slideUp($('b3-l2'), t, 7.68, 8.33, 110);
+      var sp = easeOut(prog(t, 7.8, 8.6));
+      var drift = easeInOut(prog(t, 7.8, 12.0));
+      show(b3k, prog(t, 7.8, 8.15));
+      tr(b3k, -drift * 14, (1 - sp) * 54, 1.02 - .02 * sp + drift * .025);
+      var op = easeOut(prog(t, 8.1, 8.8));
+      show($('b3-ocr'), prog(t, 8.1, 8.4));
+      tr($('b3-ocr'), (1 - op) * 70, 0, 1);
+      for (var i = 0; i < ocrLines.length; i++) {
+        var a = 8.7 + i * .15;
+        var lp = easeOut(prog(t, a, a + .42));
+        ocrLines[i].style.opacity = lp.toFixed(3);
+        ocrLines[i].style.transform = 'translateY(' + ((1 - lp) * 16).toFixed(2) + 'px)';
+      }
+      var scan = $('b3-scan');
+      var scanT = prog(t, 8.85, 11.15);
+      scan.style.opacity = (Math.sin(scanT * Math.PI) * .75).toFixed(3);
+      scan.style.top = (100 + easeInOut(scanT) * 352).toFixed(1) + 'px';
+      var btn = easeOut(prog(t, 10.0, 10.45));
+      show($('b3-btn'), btn);
+      $('b3-btn').style.transform = 'scale(' + (0.9 + .1 * clamp(btn, 0, 1)).toFixed(3) + ')';
+      var meta = prog(t, 10.15, 10.6);
+      show($('b3-meta'), meta);
+      tr($('b3-meta'), (1 - meta) * 14, 0);
+    })();
+
+    // ================= BEAT 4 =================
+    (function () {
+      fadeRise($('b4-kicker'), t, 12.1, 12.55, 14);
+      slideUp($('b4-h'), t, 12.14, 12.8, 112);
+      fadeRise($('b4-sub'), t, 12.42, 12.95, 22);
+      var sp = easeOut(prog(t, 12.16, 13.0));
+      var drift = easeInOut(prog(t, 12.16, 16.0));
+      show($('b4-shot'), prog(t, 12.16, 12.5));
+      tr($('b4-shot'), (1 - sp) * -40, (1 - sp) * 70, .955 + .045 * sp + drift * .03);
+      for (var i = 0; i < b4c.length; i++) {
+        var a = 12.92 + i * .42;
+        var cp = easeOut(prog(t, a, a + .5));
+        b4c[i].style.opacity = cp.toFixed(3);
+        b4c[i].style.transform = 'translate(' + ((1 - cp) * 46).toFixed(2) + 'px,' + ((1 - cp) * 10).toFixed(2) + 'px) scale(' + (.95 + .05 * cp).toFixed(4) + ')';
+      }
+      fadeRise($('b4-note'), t, 14.7, 15.15, 14);
+    })();
+
+    // ================= BEAT 5 =================
+    (function () {
+      fadeRise($('b5-kicker'), t, 16.12, 16.55, 14);
+      slideUp($('b5-l1'), t, 16.15, 16.8, 110);
+      slideUp($('b5-l2'), t, 16.26, 16.91, 110);
+      slideUp($('b5-l3'), t, 16.38, 17.03, 110);
+      slideUp($('b5-l4'), t, 16.5, 17.15, 110);
+      for (var i = 0; i < b5k.length; i++) {
+        var kp = backOut(prog(t, 16.82 + i * .08, 17.18 + i * .08));
+        show(b5k[i], prog(t, 16.78 + i * .08, 16.96 + i * .08));
+        b5k[i].style.transform = 'translateY(' + ((1 - kp) * 24).toFixed(1) + 'px) scale(' + (0.8 + .2 * kp).toFixed(3) + ')';
+      }
+      fadeRise($('b5-p'), t, 17.0, 17.55, 20);
+      var sp = easeOut(prog(t, 16.1, 16.9));
+      var drift = easeInOut(prog(t, 16.1, 20.0));
+      show($('b5-shot'), prog(t, 16.1, 16.45));
+      tr($('b5-shot'), (1 - sp) * 90 - drift * 10, 0, 1.045 - .045 * sp + drift * .02);
+      var pp = easeOut(prog(t, 16.78, 17.38));
+      var pb = backOut(prog(t, 16.78, 17.38));
+      show($('b5-palette'), prog(t, 16.76, 17.02));
+      var floatY = Math.sin((t - 17.3) * 1.5) * 6;
+      tr($('b5-palette'), 0, (1 - pp) * 60 + floatY, .86 + .14 * clamp(pb, 0, 1.03), (1 - pp) * -2);
+      var bp = easeOut(prog(t, 17.45, 17.95));
+      show($('b5-badge'), bp);
+      tr($('b5-badge'), 0, (1 - bp) * 22, .94 + .06 * bp);
+    })();
+
+    // ================= BEAT 6 =================
+    (function () {
+      fadeRise($('b6-kicker'), t, 20.1, 20.55, 14);
+      slideUp($('b6-h'), t, 20.14, 20.82, 112);
+      var targets = [15, 9.4, 0.37, 0];
+      for (var i = 0; i < b6cards.length; i++) {
+        var a = 20.36 + i * .13;
+        var cp = easeOut(prog(t, a, a + .58));
+        b6cards[i].style.opacity = cp.toFixed(3);
+        b6cards[i].style.transform = 'translateY(' + ((1 - cp) * 46).toFixed(2) + 'px) scale(' + (.965 + .035 * cp).toFixed(4) + ')';
+        var v = targets[i] * easeOut(prog(t, a + .12, a + 1.35));
+        var txt;
+        if (i === 1) txt = v.toFixed(1);
+        else if (i === 2) txt = v.toFixed(2);
+        else txt = String(Math.round(v));
+        b6nums[i].textContent = txt;
+      }
+      fadeRise($('b6-foot'), t, 21.5, 22.0, 14);
+    })();
+
+    // ================= BEAT 7 =================
+    (function () {
+      var ip = easeOut(prog(t, 24.72, 25.22));
+      var ib = backOut(prog(t, 24.72, 25.3));
+      show($('b7-icon'), ip);
+      $('b7-icon').style.transform = 'translateY(' + ((1 - ip) * 26).toFixed(1) + 'px) scale(' + (.72 + .28 * clamp(ib, 0, 1.04)).toFixed(4) + ')';
+      slideUp($('b7-name'), t, 24.98, 25.62, 112);
+      fadeRise($('b7-tag'), t, 25.22, 25.82, 24);
+      fadeRise($('b7-meta'), t, 25.46, 26.04, 20);
+      var up = easeOut(prog(t, 25.66, 26.24));
+      show(b7url, up);
+      tr(b7url, 0, (1 - up) * 24, .94 + .06 * up);
+      fadeRise($('b7-foot'), t, 26.08, 26.6, 12);
+    })();
+  }
+
+  window.seek = seek;
+  window.DURATION = DURATION;
+
+  var params = new URLSearchParams(location.search);
+  if (params.has('render')) {
+    seek(0);
+  } else {
+    var start = performance.now();
+    (function loop() {
+      var t = ((performance.now() - start) / 1000) % DURATION;
+      seek(t);
+      requestAnimationFrame(loop);
+    })();
+  }
+})();
+</script>
+</body>
+</html>

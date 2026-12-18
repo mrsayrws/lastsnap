@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LastSnap — README loop (960×540, 8s)</title>
+<style>
+  :root {
+    --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+    --sans: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --bg: #08080a;
+    --ink: #f5f5f7;
+    --dim: #8b8b97;
+    --muted: #62626e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #08080a; overflow: hidden; }
+  .stage {
+    position: relative; width: 960px; height: 540px; overflow: hidden;
+    background: var(--bg); color: var(--ink); font-family: var(--sans);
+    -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+  }
+  .grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(560px 360px at 64% 46%, #000 10%, transparent 82%);
+    mask-image: radial-gradient(560px 360px at 64% 46%, #000 10%, transparent 82%);
+  }
+  .glow {
+    position: absolute; left: 190px; top: -60px; width: 860px; height: 660px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, .105), rgba(255, 255, 255, .035) 52%, transparent 78%);
+    will-change: opacity;
+  }
+  .top { position: absolute; left: 40px; right: 40px; top: 26px; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+  .brand img { width: 27px; height: 27px; border-radius: 8px; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .8); }
+  .ver { font-size: 14px; color: var(--dim); font-weight: 500; }
+
+  .copy { position: absolute; left: 40px; top: 104px; width: 356px; z-index: 4; }
+  .kicker { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .22em; color: var(--dim); white-space: nowrap; }
+  .kicker::before { content: ""; width: 22px; height: 1.5px; background: currentColor; flex: none; }
+  .h1 { margin: 15px 0 0; font-size: 50px; font-weight: 700; letter-spacing: -.048em; line-height: .97; }
+  .h1 .dim { color: var(--dim); }
+
+  .keys { position: relative; margin-top: 22px; display: flex; align-items: center; gap: 10px; }
+  .kbds { display: inline-flex; gap: 6px; position: relative; }
+  kbd {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 34px; min-width: 34px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, .22); border-bottom: 2px solid rgba(0, 0, 0, .65);
+    background: #17171c; color: #f5f5f7; font-family: var(--mono); font-size: 15px; font-weight: 600; line-height: 1;
+    box-shadow: 0 2px 0 #030304, inset 0 1px 0 rgba(255, 255, 255, .09);
+    will-change: transform;
+  }
+  .ring {
+    position: absolute; inset: -7px; border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, .55);
+    opacity: 0; pointer-events: none; will-change: transform, opacity;
+  }
+  .keys-label { font-size: 15px; color: #a9a9b6; margin-left: 4px; white-space: nowrap; }
+
+  .lede { margin: 18px 0 0; font-size: 16.5px; line-height: 1.5; color: #9898a5; max-width: 340px; }
+  .meta { position: absolute; left: 40px; bottom: 30px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); letter-spacing: .02em; z-index: 4; white-space: nowrap; }
+  .meta i { width: 3px; height: 3px; border-radius: 50%; background: #45454f; }
+
+  .shot-wrap { position: absolute; left: 404px; top: 82px; width: 544px; z-index: 2; will-change: transform; }
+  .shot {
+    border-radius: 15px; border: 1px solid rgba(255, 255, 255, .14); background: #101013; padding: 10px;
+    box-shadow: 0 50px 110px -34px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .55);
+  }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 9px; }
+  .scanwrap { position: absolute; left: 10px; top: 10px; width: 524px; height: 347px; border-radius: 9px; overflow: hidden; pointer-events: none; }
+  .scan {
+    position: absolute; left: 0; right: 0; top: 0; height: 64px; opacity: 0; will-change: top, opacity;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .13));
+    border-bottom: 2px solid rgba(255, 255, 255, .9);
+    box-shadow: 0 4px 22px 2px rgba(255, 255, 255, .28);
+  }
+  .chip-wrap { position: absolute; left: 404px; top: 462px; width: 544px; display: flex; justify-content: center; z-index: 3; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px;
+    background: rgba(15, 15, 18, .78); border: 1px solid rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
+    box-shadow: 0 24px 54px -24px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .09);
+    font-size: 15.5px; font-weight: 500; color: #ececf1; white-space: nowrap; will-change: transform;
+  }
+  .chip b { font-weight: 700; direction: ltr; }
+  .chip .sep { color: #4a4a55; }
+  .chip .sub { color: var(--dim); }
+  .dotwrap { position: relative; width: 10px; height: 10px; flex: none; display: grid; place-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #f5f5f7; }
+  .dotring { position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .7); opacity: 0; will-change: transform, opacity; }
+  .ar { font-size: 16.5px; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="grid"></div>
+  <div class="glow" id="glow"></div>
+
+  <div class="top">
+    <div class="brand"><img src="../assets/icon.png" alt=""><span>LastSnap</span></div>
+    <div class="ver">v0.1.0 · Windows 10 &amp; 11</div>
+  </div>
+
+  <div class="copy">
+    <div class="kicker">SCREENSHOT · ANNOTATE · OCR</div>
+    <h1 class="h1">The last screenshot app <span class="dim">you'll ever need.</span></h1>
+    <div class="keys">
+      <span class="kbds" id="kbds">
+        <span class="ring" id="ring"></span>
+        <kbd id="kCtrl">Ctrl</kbd><kbd id="kShift">Shift</kbd><kbd id="kS">S</kbd>
+      </span>
+      <span class="keys-label">Capture region</span>
+    </div>
+    <p class="lede">Annotate, pixel-blur and OCR in Arabic or English — offline, in milliseconds.</p>
+  </div>
+
+  <div class="meta"><span>15 MB installer</span><i></i><span>MIT</span><i></i><span>No Electron</span><i></i><span>0 telemetry</span></div>
+
+  <div class="shot-wrap" id="shotWrap">
+    <div class="shot">
+      <img src="../assets/screens/editor-dark.png" alt="">
+      <div class="scanwrap"><div class="scan" id="scan"></div></div>
+    </div>
+  </div>
+
+  <div class="chip-wrap">
+    <div class="chip" id="chip">
+      <span class="dotwrap"><span class="dotring" id="dotring"></span><span class="dot"></span></span>
+      <span>Offline OCR <span class="sep">·</span> <span class="sub">Arabic (Saudi Arabia)</span></span>
+      <span class="sep">·</span>
+      <b>367 ms</b>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var T = 8;
+  var $ = function (id) { return document.getElementById(id); };
+  var wrap = $('shotWrap'), scan = $('scan'), glow = $('glow'), kS = $('kS'), ring = $('ring'), dotring = $('dotring'), chip = $('chip');
+  var H = 347, SWEEP = 64;
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function easeInOut(x) { return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+  function easeOut(x) { return 1 - Math.pow(1 - x, 3); }
+
+  function seek(t) {
+    t = ((t % T) + T) % T;
+    var w = 2 * Math.PI * t / T;
+
+    // Screenshot breathes in and out (seamless: 1 → 1.035 → 1)
+    var sc = 1 + 0.017 * (0.5 - 0.5 * Math.cos(w));
+    var y = Math.sin(w) * 4.5;
+    wrap.style.transform = 'translateY(' + y.toFixed(2) + 'px) scale(' + sc.toFixed(4) + ')';
+    wrap.style.transformOrigin = '50% 46%';
+
+    // Glow breathes
+    glow.style.opacity = (0.78 + 0.22 * Math.sin(w - 1.1)).toFixed(3);
+
+    // OCR scan line sweeps down once per loop
+    var p = clamp((t - 0.9) / 5.2, 0, 1);
+    var env = Math.sin(Math.PI * p);
+    scan.style.opacity = (env * 0.95).toFixed(3);
+    scan.style.top = (-SWEEP + easeInOut(p) * (H + SWEEP)).toFixed(1) + 'px';
+
+    // S key gets pressed once per loop
+    var kp = Math.sin(Math.PI * clamp((t - 0.02) / 0.62, 0, 1));
+    kS.style.transform = 'translateY(' + (3.2 * kp).toFixed(2) + 'px) scale(' + (1 - 0.055 * kp).toFixed(3) + ')';
+    ring.style.opacity = (Math.pow(1 - clamp((t - 0.1) / 1.0, 0, 1), 1.6) * 0.55 * (t < 0.1 ? 0 : 1)).toFixed(3);
+    ring.style.transform = 'scale(' + (1 + 0.11 * easeOut(clamp((t - 0.1) / 1.0, 0, 1))).toFixed(3) + ')';
+
+    // OCR status dot pulses every 2 seconds
+    var dp = (t % 2) / 2;
+    dotring.style.opacity = ((1 - dp) * 0.7).toFixed(3);
+    dotring.style.transform = 'scale(' + (0.6 + dp * 1.5).toFixed(3) + ')';
+
+    // Chip floats gently (2 cycles per loop)
+    chip.style.transform = 'translateY(' + (Math.sin(w * 2) * 2.4).toFixed(2) + 'px)';
+  }
+
+  window.seek = seek;
+  window.DURATION = T;
+
+  var params = new URLSearchParams(location.search);
+  if (params.has('render')) {
+    seek(0);
+  } else {
+    var start = performance.now();
+    (function loop() {
+      seek(((performance.now() - start) / 1000) % T);
+      requestAnimationFrame(loop);
+    })();
+  }
+})();
+</script>
+</body>
+</html>
