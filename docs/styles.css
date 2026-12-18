@@ -1316,6 +1316,7 @@ body.no-scroll { overflow: hidden; }
   .download-panel { padding: 34px 20px; border-radius: 22px; }
   .cli { padding: 4px 14px; }
   .cli-row { flex-direction: column; gap: 3px; }
+  .cli-row code { white-space: normal; overflow-wrap: anywhere; }
   .card-body { padding: 22px 22px 26px; }
   .viewer-bar { gap: 14px; }
   .thumb { width: 68px; height: 48px; }

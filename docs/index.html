@@ -7,12 +7,16 @@
   <meta id="metaDesc" name="description" content="LastSnap is a native Rust screenshot, annotation and OCR tool for Windows. Press Ctrl+Shift+S, mark it up in Arabic or English, and copy text out of any image — offline and in milliseconds.">
   <meta name="theme-color" content="#08080a">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://lastsnap-app.github.io/lastsnap/">
+  <meta property="og:url" content="https://mrsayrws.github.io/lastsnap/">
   <meta property="og:title" content="LastSnap — The last screenshot app you'll ever need">
   <meta property="og:description" content="Native Rust screenshot, annotation and OCR tool for Windows. Free, open source, offline.">
-  <meta property="og:image" content="https://lastsnap-app.github.io/lastsnap/assets/screens/editor-dark.png">
+  <meta property="og:image" content="https://mrsayrws.github.io/lastsnap/assets/social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="LastSnap — The last screenshot app you'll ever need">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://lastsnap-app.github.io/lastsnap/">
+  <meta name="twitter:image" content="https://mrsayrws.github.io/lastsnap/assets/social.png">
+  <link rel="canonical" href="https://mrsayrws.github.io/lastsnap/">
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="stylesheet" href="styles.css">
   <script>
@@ -90,7 +94,7 @@
           <button type="button" id="langEn" lang="en" aria-pressed="true">EN</button>
           <button type="button" id="langAr" lang="ar" aria-pressed="false" class="ar">عربي</button>
         </div>
-        <a class="icon-btn nav-gh" href="https://github.com/lastsnap-app/lastsnap" aria-label="LastSnap on GitHub" title="GitHub" data-i18n-aria="nav.github" data-i18n-title="nav.github">
+        <a class="icon-btn nav-gh" href="https://github.com/mrsayrws/lastsnap" aria-label="LastSnap on GitHub" title="GitHub" data-i18n-aria="nav.github" data-i18n-title="nav.github">
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
         </a>
         <a class="btn btn-primary btn-sm nav-download" href="#download">
@@ -115,22 +119,22 @@
         </h1>
         <p class="lede" data-i18n="hero.sub">LastSnap is a native Rust screenshot, annotation and OCR tool for Windows. Press Ctrl+Shift+S, drag a region, mark it up in Arabic or English, and copy the text straight out of any image — in milliseconds, completely offline.</p>
         <div class="hero-cta">
-          <a class="btn btn-primary" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe">
+          <a class="btn btn-primary" href="https://github.com/mrsayrws/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe">
             <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
             <span data-i18n="hero.download">Download for Windows</span>
           </a>
-          <a class="btn btn-secondary" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap.exe">
+          <a class="btn btn-secondary" href="https://github.com/mrsayrws/lastsnap/releases/latest/download/LastSnap.exe">
             <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
             <span data-i18n="hero.portable">Portable .exe</span>
           </a>
-          <a class="btn btn-ghost" href="https://github.com/lastsnap-app/lastsnap">
+          <a class="btn btn-ghost" href="https://github.com/mrsayrws/lastsnap">
             <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
             <span data-i18n="hero.source">View source</span>
           </a>
         </div>
         <div class="hero-meta">
-          <span><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span data-i18n="hero.m1">15 MB installer</span></span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="hero.m2">No admin rights</span></span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><span data-i18n="hero.m1">14.5 MB installer</span></span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="hero.m2">Lives in Windows</span></span>
           <span><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span data-i18n="hero.m3">No account, no cloud</span></span>
           <span><svg class="icon" aria-hidden="true"><use href="#i-half"/></svg><span data-i18n="hero.m4">Dark &amp; light themes</span></span>
         </div>
@@ -161,8 +165,8 @@
     <div class="stats" role="list">
       <div class="stats-grid">
         <div class="stat reveal" role="listitem">
-          <div class="stat-num">15 MB</div>
-          <div class="stat-label" data-i18n="stats.1l">One-click installer, installed for your user — no admin prompt.</div>
+          <div class="stat-num">14.5 MB</div>
+          <div class="stat-label" data-i18n="stats.1l">One-click installer into Program Files, with Settings in the Start menu and Windows Settings.</div>
         </div>
         <div class="stat reveal" role="listitem">
           <div class="stat-num">0.37 s</div>
@@ -255,12 +259,12 @@
           <article class="tile reveal">
             <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg></div>
             <h3 data-i18n="f.native.t">Native Rust. No heavyweight runtime.</h3>
-            <p data-i18n="f.native.d">No Electron, no bundled browser, no background telemetry. Capture talks to Win32 GDI directly and the whole app fits in a 9.4 MB executable.</p>
+            <p data-i18n="f.native.d">No Electron, no bundled browser, no background telemetry. Capture talks to Win32 GDI directly and the whole app fits in an 8.9 MB executable.</p>
           </article>
           <article class="tile reveal">
             <div class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></div>
-            <h3 data-i18n="f.setup.t">An installer that respects your PC</h3>
-            <p data-i18n="f.setup.d">Per-user install with no admin prompt. Optionally take over Print Screen, adopt LastSnap as your image viewer, remove Snipping Tool or Photos, and uninstall cleanly.</p>
+            <h3 data-i18n="f.setup.t">An installer that becomes part of Windows</h3>
+            <p data-i18n="f.setup.d">Installs for every account into Program Files, adds LastSnap Settings to the Start menu and Windows Settings → Apps → LastSnap → Modify, keeps running quietly in the background, and uninstalls cleanly.</p>
           </article>
         </div>
       </div>
@@ -411,17 +415,22 @@
             <div class="section-head reveal" style="margin-bottom:0">
               <span class="kicker" data-i18n="installer.kicker">Installer</span>
               <h2 data-i18n="installer.title">Set up once. Forget it's there.</h2>
-              <p data-i18n="installer.sub">A single 15 MB executable built with the same care as the app. It installs for your Windows account into %LOCALAPPDATA%\Programs\LastSnap — no UAC prompt, no admin account.</p>
+              <p data-i18n="installer.sub">A single 14.5 MB executable built with the same care as the app. By default it installs for every account into %ProgramFiles%\LastSnap, adds LastSnap Settings to the Start menu and Windows Settings, and starts quietly in the background the moment setup finishes.</p>
             </div>
 
             <div class="opt-list reveal">
               <div class="opt">
                 <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
-                <span class="opt-text"><strong data-i18n="inst.o1.t">Launch at startup</strong><span data-i18n="inst.o1.d">Starts quietly in the tray when you sign in to Windows.</span></span>
+                <span class="opt-text"><strong data-i18n="inst.o0.t">All users or just me</strong><span data-i18n="inst.o0.d">All users installs into Program Files with one admin prompt; Just me installs into AppData with no prompt at all.</span></span>
+                <span class="opt-tag" data-i18n="inst.tag.system">System</span>
               </div>
               <div class="opt">
                 <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
-                <span class="opt-text"><strong data-i18n="inst.o2.t">Keep running in the tray</strong><span data-i18n="inst.o2.d">Closing the window hides it, so Ctrl+Shift+S keeps working.</span></span>
+                <span class="opt-text"><strong data-i18n="inst.o1.t">Launch at startup</strong><span data-i18n="inst.o1.d">Starts quietly in the background when you sign in, so Ctrl+Shift+S is ready instantly.</span></span>
+              </div>
+              <div class="opt">
+                <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <span class="opt-text"><strong data-i18n="inst.o2.t">Keep running in the background</strong><span data-i18n="inst.o2.d">Closing the window keeps LastSnap alive in the tray, like a built-in Windows feature.</span></span>
               </div>
               <div class="opt">
                 <span class="opt-box"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
@@ -451,17 +460,19 @@
 
             <div class="cli reveal" aria-label="Command line options">
               <div class="cli-title">setup.exe — command line</div>
-              <div class="cli-row"><code>--silent</code><span data-i18n="inst.cli1">Unattended install using the recommended defaults.</span></div>
+              <div class="cli-row"><code>--silent</code><span data-i18n="inst.cli1">Unattended install: Program Files when run as administrator, otherwise your account.</span></div>
               <div class="cli-row"><code>--dir &lt;path&gt;</code><span data-i18n="inst.cli2">Install into a folder of your choice.</span></div>
-              <div class="cli-row"><code>--uninstall</code><span data-i18n="inst.cli3">Remove LastSnap, or run Uninstall.exe from the install folder.</span></div>
+              <div class="cli-row"><code>--machine / --user</code><span data-i18n="inst.cli5">Install for all users (Program Files, admin) or only your account.</span></div>
+              <div class="cli-row"><code>--uninstall</code><span data-i18n="inst.cli3">Remove LastSnap, or run Uninstall.exe from the Start menu folder.</span></div>
               <div class="cli-row"><code>--keep-settings</code><span data-i18n="inst.cli4">Keep your theme, OCR languages and save folder while uninstalling.</span></div>
+              <div class="cli-row"><code>--no-tray · --no-startup · --no-desktop · --no-printscreen · --no-viewer · --ctrl-v</code><span data-i18n="inst.cli6">Fine-tune silent installs: skip background start, startup, desktop shortcut, Print Screen or viewer registration, or enable the Ctrl+V palette.</span></div>
             </div>
           </div>
 
           <div class="installer-visual reveal">
             <figure>
               <div class="shot-frame">
-                <img src="assets/screens/installer.png" width="820" height="720" alt="LastSnap Setup showing install location, startup options and the optional Windows replacements" data-i18n-alt="shot.installer" loading="lazy">
+                <img src="assets/screens/installer.png" width="820" height="720" alt="LastSnap Setup showing install scope, install location, startup options and the optional Windows replacements" data-i18n-alt="shot.installer" loading="lazy">
               </div>
               <figcaption data-i18n="inst.cap1">Setup — one page, every option in plain words.</figcaption>
             </figure>
@@ -475,7 +486,7 @@
               <div class="shot-frame">
                 <img src="assets/screens/installer-done.png" width="820" height="720" alt="LastSnap Setup finished page with Launch LastSnap now and Open Default apps checkboxes" data-i18n-alt="shot.installerDone" loading="lazy">
               </div>
-              <figcaption data-i18n="inst.cap3">Ready in under a second — launch now and optionally pick LastSnap in Default apps.</figcaption>
+              <figcaption data-i18n="inst.cap3">Ready — LastSnap is already running in the background, with Settings in the Start menu and Windows Settings.</figcaption>
             </figure>
           </div>
         </div>
@@ -502,29 +513,29 @@
 
             <div>
               <div class="dl-cards">
-                <a class="dl-card" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe">
+                <a class="dl-card" href="https://github.com/mrsayrws/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe">
                   <span class="dl-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
                   <span>
                     <h3 data-i18n="download.card1.t">Installer — recommended</h3>
-                    <p>LastSnap-Setup-0.1.0.exe · 15.3 MB · <span data-i18n="download.card1.d">shortcuts, startup option, viewer registration and uninstaller</span></p>
+                    <p>LastSnap-Setup-0.1.0.exe · 14.5 MB · <span data-i18n="download.card1.d">shortcuts, startup option, viewer registration and uninstaller</span></p>
                   </span>
                   <svg class="icon arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
                 </a>
-                <a class="dl-card alt" href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap.exe">
+                <a class="dl-card alt" href="https://github.com/mrsayrws/lastsnap/releases/latest/download/LastSnap.exe">
                   <span class="dl-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg></span>
                   <span>
                     <h3 data-i18n="download.card2.t">Portable app</h3>
-                    <p>LastSnap.exe · 9.4 MB · <span data-i18n="download.card2.d">just the executable, run it from any folder</span></p>
+                    <p>LastSnap.exe · 8.9 MB · <span data-i18n="download.card2.d">just the executable, run it from any folder</span></p>
                   </span>
                   <svg class="icon arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
                 </a>
               </div>
               <div class="dl-meta">
-                <a href="https://github.com/lastsnap-app/lastsnap/releases/latest/download/SHA256SUMS.txt">
+                <a href="https://github.com/mrsayrws/lastsnap/releases/latest/download/SHA256SUMS.txt">
                   <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
                   <span data-i18n="download.sums">SHA-256 checksums</span>
                 </a>
-                <a href="https://github.com/lastsnap-app/lastsnap/releases">
+                <a href="https://github.com/mrsayrws/lastsnap/releases">
                   <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
                   <span data-i18n="download.release">All releases &amp; notes</span>
                 </a>
@@ -546,7 +557,7 @@
         <div class="faq reveal">
           <details open>
             <summary><span data-i18n="faq.q1">Is LastSnap really native?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
-            <p class="faq-a" data-i18n="faq.a1">Yes. It's written in Rust, with eframe/egui for the interface, Win32 GDI for screen capture and Windows.Media.Ocr for text recognition. There is no Electron, Chromium, WebView2 or Python runtime — the app is one 9.4 MB executable.</p>
+            <p class="faq-a" data-i18n="faq.a1">Yes. It's written in Rust, with eframe/egui for the interface, Win32 GDI for screen capture and Windows.Media.Ocr for text recognition. There is no Electron, Chromium, WebView2 or Python runtime — the app is one 8.9 MB executable.</p>
           </details>
           <details>
             <summary><span data-i18n="faq.q2">Does it work in Arabic?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
@@ -562,7 +573,7 @@
           </details>
           <details>
             <summary><span data-i18n="faq.q5">Will uninstalling leave junk behind?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
-            <p class="faq-a" data-i18n="faq.a5">No. The uninstaller removes the program files, Start Menu and desktop shortcuts, the startup entry, image-viewer registration and the Print Screen takeover (restoring Windows' own snip shortcut), then deletes itself. Your settings in %APPDATA%\LastSnap are removed too unless you tick “Keep my LastSnap settings”.</p>
+            <p class="faq-a" data-i18n="faq.a5">No. The uninstaller removes the program files, the LastSnap Start menu folder, the desktop shortcut, the Windows Settings entry, the startup entry, image-viewer registration and the Print Screen takeover (restoring Windows' own snip shortcut), then deletes itself. Your settings in %APPDATA%\LastSnap are removed too unless you tick “Keep my LastSnap settings”.</p>
           </details>
           <details>
             <summary><span data-i18n="faq.q6">What happens if I let it replace Ctrl+V?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
@@ -575,6 +586,10 @@
           <details>
             <summary><span data-i18n="faq.q8">Does LastSnap send anything to the internet?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
             <p class="faq-a" data-i18n="faq.a8">No. There is no telemetry, no analytics and no auto-updater phoning home. The only network activity is when you click a link such as GitHub or this website.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.q9">Does LastSnap keep running after I close the window?</span><span class="faq-plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span></summary>
+            <p class="faq-a" data-i18n="faq.a9">Yes. By default, closing the window hides it to the tray so Ctrl+Shift+S keeps working like a built-in Windows feature. Turn off “Keep running in the background” in LastSnap Settings if you'd rather closing the window quit the app.</p>
           </details>
         </div>
       </div>
@@ -602,10 +617,10 @@
           </div>
           <div class="footer-col">
             <h4 data-i18n="footer.col.resources">Resources</h4>
-            <a href="https://github.com/lastsnap-app/lastsnap" data-i18n="footer.link.github">Source code</a>
-            <a href="https://github.com/lastsnap-app/lastsnap/releases" data-i18n="footer.link.releases">Releases</a>
-            <a href="https://github.com/lastsnap-app/lastsnap/issues" data-i18n="footer.link.issues">Report an issue</a>
-            <a href="https://github.com/lastsnap-app/lastsnap/blob/main/LICENSE" data-i18n="footer.link.license">MIT License</a>
+            <a href="https://github.com/mrsayrws/lastsnap" data-i18n="footer.link.github">Source code</a>
+            <a href="https://github.com/mrsayrws/lastsnap/releases" data-i18n="footer.link.releases">Releases</a>
+            <a href="https://github.com/mrsayrws/lastsnap/issues" data-i18n="footer.link.issues">Report an issue</a>
+            <a href="https://github.com/mrsayrws/lastsnap/blob/main/LICENSE" data-i18n="footer.link.license">MIT License</a>
           </div>
         </div>
       </div>

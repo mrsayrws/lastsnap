@@ -114,6 +114,63 @@ pub enum View {
     Editor,
 }
 
+enum LaunchRequest {
+    View(View),
+    Open(PathBuf),
+}
+
+/// Called by a second instance before it wakes the running copy: stores the
+/// requested view (or image to open) so shortcuts like "LastSnap Settings"
+/// land on the right page instead of just showing Home.
+/// Returns `true` when a request was written.
+pub fn write_launch_request(args: &[String]) -> bool {
+    let mut request: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if let Some(v) = a.strip_prefix("--view=") {
+            request = Some(format!("view={}", v));
+        } else if a == "--settings" {
+            request = Some("view=settings".to_string());
+        } else if a == "--clipboard" {
+            request = Some("view=clipboard".to_string());
+        } else if a == "--open" {
+            if let Some(p) = args.get(i + 1) {
+                request = Some(format!("open={}", p));
+                i += 1;
+            }
+        } else if !a.starts_with('-') && Path::new(a).is_file() && request.is_none() {
+            request = Some(format!("open={}", a));
+        }
+        i += 1;
+    }
+    let Some(req) = request else {
+        return false;
+    };
+    let dir = crate::config::Config::dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(dir.join("launch-request.txt"), req);
+    true
+}
+
+fn take_launch_request() -> Option<LaunchRequest> {
+    let path = crate::config::Config::dir().join("launch-request.txt");
+    let text = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    let text = text.trim();
+    if let Some(v) = text.strip_prefix("view=") {
+        Some(LaunchRequest::View(match v {
+            "settings" => View::Settings,
+            "clipboard" => View::Clipboard,
+            _ => View::Home,
+        }))
+    } else if let Some(p) = text.strip_prefix("open=") {
+        Some(LaunchRequest::Open(PathBuf::from(p)))
+    } else {
+        None
+    }
+}
+
 struct AppToast {
     text: String,
     at: Instant,
@@ -343,6 +400,9 @@ pub struct LastSnapApp {
     quitting: bool,
     toast: Option<AppToast>,
     frame_count: u64,
+    /// Set for `--background` launches so the window is parked before its
+    /// first visible frame, leaving LastSnap quietly in the tray.
+    ensure_hidden: bool,
     /// Geometry to apply the next time the parked window is brought back on
     /// screen. Viewport commands are never sent while parked, because they
     /// would move the window back on screen.
@@ -397,6 +457,8 @@ impl LastSnapApp {
             None
         };
 
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        let start_background = args.iter().any(|a| a == "--background");
         let mut app = Self {
             config,
             pal,
@@ -418,6 +480,7 @@ impl LastSnapApp {
             quitting: false,
             toast: None,
             frame_count: 0,
+            ensure_hidden: start_background,
             pending_geom: None,
         };
 
@@ -429,8 +492,8 @@ impl LastSnapApp {
             }
         }
 
-        // Command line: `--view=clipboard|settings|home` and `--open <image>`.
-        let args: Vec<String> = std::env::args().skip(1).collect();
+        // Command line: `--view=clipboard|settings|home`, `--open <image>`
+        // and `--background` (start quietly in the tray).
         let mut i = 0;
         while i < args.len() {
             let a = &args[i];
@@ -456,6 +519,13 @@ impl LastSnapApp {
         }
         if app.view == View::Clipboard {
             app.clip_ui.focus_requested = true;
+        }
+        if app.ensure_hidden {
+            // eframe with the glow backend can ignore `with_visible(false)`
+            // and show the window on its first frame. Park it right away;
+            // the same off-screen parking used by "close to tray" keeps the
+            // UI loop and global hotkeys alive without showing anything.
+            platform::hide_main_window();
         }
 
         app.refresh_recent(ctx);
@@ -657,11 +727,24 @@ impl LastSnapApp {
         crate::debug_log(&format!("event {:?}", ev));
         match ev {
             AppEvent::Show => {
+                let request = take_launch_request();
                 if self.palette.is_some() {
                     self.close_palette(ctx, false, None);
-                    return;
+                    if request.is_none() {
+                        return;
+                    }
                 }
                 self.reveal_main(ctx);
+                match request {
+                    Some(LaunchRequest::View(v)) => {
+                        self.view = v;
+                        if v == View::Clipboard {
+                            self.clip_ui.focus_requested = true;
+                        }
+                    }
+                    Some(LaunchRequest::Open(p)) => self.open_path(ctx, &p),
+                    None => {}
+                }
                 ctx.send_viewport_cmd(ViewportCommand::Focus);
                 ctx.request_repaint();
             }
@@ -1410,6 +1493,11 @@ impl LastSnapApp {
 impl eframe::App for LastSnapApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.frame_count = self.frame_count.wrapping_add(1);
+        if self.ensure_hidden {
+            // Fallback in case the window handle was not ready during new().
+            self.ensure_hidden = false;
+            platform::hide_main_window();
+        }
 
         for ev in drain_events() {
             self.handle_event(ctx, ev);

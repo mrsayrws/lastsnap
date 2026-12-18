@@ -25,15 +25,18 @@ fn main() -> eframe::Result<()> {
     platform::init_dpi();
     platform::hide_console_window();
 
-    // Single instance: a second launch simply wakes the running copy.
+    // Single instance: a second launch passes its request (Settings,
+    // Clipboard, an image, ...) to the running copy and wakes it.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let background = args.iter().any(|a| a == "--background");
     let Some(_instance) = platform::acquire_single_instance() else {
-        platform::signal_show_event();
+        let requested = app::write_launch_request(&args);
+        if requested || !background {
+            platform::signal_show_event();
+        }
         return Ok(());
     };
     let show_event = platform::create_show_event();
-
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let background = args.iter().any(|a| a == "--background");
 
     // Tray, hook and hotkeys all publish through `events`; the forwarder moves
     // them to the UI thread and wakes egui.

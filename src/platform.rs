@@ -24,6 +24,7 @@ use windows::Win32::Graphics::Gdi::{
     SRCCOPY, TRANSPARENT, UpdateWindow,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
@@ -35,9 +36,9 @@ use windows::Win32::UI::Shell::{
     IShellLinkW, ShellExecuteW, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW, HMENU,
-    GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect, IsIconic, IsWindowVisible,
-    LoadCursorW, PostQuitMessage,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, FindWindowW,
+    GetClassNameW, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect,
+    GetWindowThreadProcessId, HMENU, IsIconic, IsWindowVisible, LoadCursorW, PostQuitMessage,
     RegisterClassExW, SetForegroundWindow, SetWindowPos, ShowWindow, TranslateMessage,
     SetCursor, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_CROSS, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_SHOW, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN,
@@ -68,6 +69,21 @@ pub fn set_main_hwnd(hwnd: isize) {
     MAIN_HWND.store(hwnd, Ordering::SeqCst);
 }
 
+unsafe extern "system" fn find_own_main_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    if pid != GetCurrentProcessId() {
+        return BOOL(1);
+    }
+    let mut buf = [0u16; 64];
+    let n = GetClassNameW(hwnd, &mut buf);
+    if n > 0 && String::from_utf16_lossy(&buf[..n as usize]) == "Window Class" {
+        *(lparam.0 as *mut isize) = hwnd.0 as isize;
+        return BOOL(0);
+    }
+    BOOL(1)
+}
+
 pub fn main_hwnd() -> isize {
     let h = MAIN_HWND.load(Ordering::SeqCst);
     if h != 0 {
@@ -75,15 +91,26 @@ pub fn main_hwnd() -> isize {
     }
     unsafe {
         // eframe/winit registers the main window under the class
-        // "Window Class". Matching on the class keeps this working even if
-        // the window title is customised.
-        if let Ok(h) = FindWindowW(w!("Window Class"), PCWSTR::null()) {
-            if !h.0.is_null() {
-                return h.0 as isize;
-            }
+        // "Window Class". Match it in this process only, so another
+        // LastSnap window (for example Setup, open at the same time) is
+        // never mistaken for the main app window.
+        let mut found: isize = 0;
+        let _ = EnumWindows(
+            Some(find_own_main_window),
+            LPARAM(&mut found as *mut isize as isize),
+        );
+        if found != 0 {
+            MAIN_HWND.store(found, Ordering::SeqCst);
+            return found;
         }
         FindWindowW(PCWSTR::null(), w!("LastSnap"))
-            .map(|h| h.0 as isize)
+            .map(|h| {
+                let raw = h.0 as isize;
+                if raw != 0 {
+                    MAIN_HWND.store(raw, Ordering::SeqCst);
+                }
+                raw
+            })
             .unwrap_or(0)
     }
 }

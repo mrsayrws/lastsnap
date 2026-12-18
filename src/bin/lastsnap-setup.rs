@@ -38,8 +38,48 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const UNINSTALL_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\LastSnap";
 const CAPS_KEY: &str = "Software\\LastSnap\\Capabilities";
+const APP_PATHS_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\LastSnap.exe";
 const PROGID: &str = "LastSnap.Image";
 const IMAGE_EXTS: [&str; 6] = [".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"];
+const SCOPE_FILE: &str = "install.txt";
+
+/// Where LastSnap is installed: for the current account only, or for every
+/// account on the PC (Program Files, common shortcuts, HKLM registration).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Scope {
+    User,
+    Machine,
+}
+
+impl Scope {
+    fn is_machine(self) -> bool {
+        matches!(self, Scope::Machine)
+    }
+
+    fn root(self) -> RegKey {
+        RegKey::predef(if self.is_machine() {
+            HKEY_LOCAL_MACHINE
+        } else {
+            HKEY_CURRENT_USER
+        })
+    }
+
+    fn default_dest(self) -> PathBuf {
+        if self.is_machine() {
+            machine_dest()
+        } else {
+            default_dest()
+        }
+    }
+
+    fn label(self) -> &'static str {
+        if self.is_machine() {
+            "all users"
+        } else {
+            "your account"
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Command line
@@ -51,6 +91,19 @@ struct Args {
     silent: bool,
     keep_settings: bool,
     dir: Option<PathBuf>,
+    scope: Option<Scope>,
+    /// Internal: this process was started elevated by the setup UI and should
+    /// begin installing (or uninstalling) immediately.
+    elevated_install: bool,
+    elevated_uninstall: bool,
+    no_startup: bool,
+    no_tray: bool,
+    no_desktop: bool,
+    no_printscreen: bool,
+    ctrl_v: bool,
+    no_viewer: bool,
+    remove_snip: bool,
+    remove_photos: bool,
 }
 
 fn parse_args() -> Args {
@@ -62,6 +115,18 @@ fn parse_args() -> Args {
             "--uninstall" => a.uninstall = true,
             "--silent" | "--quiet" => a.silent = true,
             "--keep-settings" => a.keep_settings = true,
+            "--machine" | "--all-users" => a.scope = Some(Scope::Machine),
+            "--user" | "--current-user" => a.scope = Some(Scope::User),
+            "--elevated-install" => a.elevated_install = true,
+            "--elevated-uninstall" => a.elevated_uninstall = true,
+            "--no-startup" => a.no_startup = true,
+            "--no-tray" => a.no_tray = true,
+            "--no-desktop" => a.no_desktop = true,
+            "--no-printscreen" => a.no_printscreen = true,
+            "--ctrl-v" => a.ctrl_v = true,
+            "--no-viewer" => a.no_viewer = true,
+            "--remove-snip" => a.remove_snip = true,
+            "--remove-photos" => a.remove_photos = true,
             "--dir" => {
                 if let Some(v) = argv.get(i + 1) {
                     a.dir = Some(PathBuf::from(v));
@@ -122,12 +187,131 @@ fn default_dest() -> PathBuf {
         .join("LastSnap")
 }
 
-fn desktop_shortcut() -> Option<PathBuf> {
-    dirs::desktop_dir().map(|d| d.join("LastSnap.lnk"))
+fn machine_dest() -> PathBuf {
+    std::env::var_os("ProgramFiles")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("ProgramW6432").map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("C:\\Program Files"))
+        .join("LastSnap")
 }
 
-fn start_menu_shortcut() -> PathBuf {
-    platform::start_menu_dir().join("LastSnap.lnk")
+fn program_data_dir() -> PathBuf {
+    std::env::var_os("ProgramData")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("C:\\ProgramData"))
+}
+
+fn public_desktop_dir() -> PathBuf {
+    std::env::var_os("PUBLIC")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("C:\\Users\\Public"))
+        .join("Desktop")
+}
+
+fn start_menu_folder(scope: Scope) -> PathBuf {
+    let base = if scope.is_machine() {
+        program_data_dir()
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+    } else {
+        platform::start_menu_dir()
+    };
+    base.join("LastSnap")
+}
+
+fn desktop_shortcut(scope: Scope) -> Option<PathBuf> {
+    if scope.is_machine() {
+        Some(public_desktop_dir().join("LastSnap.lnk"))
+    } else {
+        dirs::desktop_dir().map(|d| d.join("LastSnap.lnk"))
+    }
+}
+
+fn is_elevated() -> bool {
+    unsafe { windows::Win32::UI::Shell::IsUserAnAdmin().as_bool() }
+}
+
+fn shell_execute_runas(exe: &Path, arguments: &str) -> Result<(), String> {
+    use windows::core::{HSTRING, PCWSTR};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let file = HSTRING::from(exe.to_string_lossy().to_string());
+    let params = HSTRING::from(arguments.to_string());
+    let result = unsafe {
+        windows::Win32::UI::Shell::ShellExecuteW(
+            None,
+            windows::core::w!("runas"),
+            PCWSTR(file.as_ptr()),
+            PCWSTR(params.as_ptr()),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if result.0 as isize > 32 {
+        Ok(())
+    } else {
+        Err("Administrator permission was declined or could not be granted. Nothing was changed.".into())
+    }
+}
+
+/// Starts `exe` as the signed-in user. When setup is running elevated (an
+/// all-users install), a direct spawn would inherit the admin token; going
+/// through Explorer and a temporary shortcut starts it normally instead.
+fn launch_app(exe: &Path, args: &str) {
+    if !is_elevated() {
+        let mut cmd = std::process::Command::new(exe);
+        for a in args.split_whitespace() {
+            cmd.arg(a);
+        }
+        let _ = cmd.spawn();
+        return;
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let lnk = std::env::temp_dir().join(format!("LastSnap-launch-{}-{}.lnk", std::process::id(), stamp));
+    if platform::create_shortcut(&lnk, exe, args, "LastSnap").is_ok() {
+        let _ = std::process::Command::new("explorer.exe").arg(&lnk).spawn();
+        // Explorer opens the shortcut asynchronously. Let it finish reading
+        // the file before a detached helper removes it a few seconds later;
+        // deleting it immediately can race with a busy Explorer and leave
+        // LastSnap never started after setup finishes.
+        let cleanup = format!(
+            "ping -n 6 127.0.0.1 >nul & del /f /q \"{}\"",
+            lnk.display()
+        );
+        let _ = std::process::Command::new("cmd.exe")
+            .raw_arg(format!("/C {}", cleanup))
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+    } else {
+        let mut cmd = std::process::Command::new(exe);
+        for a in args.split_whitespace() {
+            cmd.arg(a);
+        }
+        let _ = cmd.spawn();
+    }
+}
+
+fn write_scope_file(dest: &Path, scope: Scope) -> Result<(), String> {
+    std::fs::write(
+        dest.join(SCOPE_FILE),
+        if scope.is_machine() { "machine\n" } else { "user\n" },
+    )
+    .map_err(|e| format!("Could not write the install scope: {}", e))
+}
+
+fn read_scope_file(dest: &Path) -> Option<Scope> {
+    let text = std::fs::read_to_string(dest.join(SCOPE_FILE)).ok()?;
+    match text.trim().to_ascii_lowercase().as_str() {
+        "machine" => Some(Scope::Machine),
+        "user" => Some(Scope::User),
+        _ => None,
+    }
 }
 
 fn kill_lastsnap() {
@@ -212,38 +396,42 @@ fn set_run_entry(enabled: bool, exe: &Path) {
     }
 }
 
-fn write_uninstall_entry(dest: &Path, exe: &Path, size_kb: u32) {
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let Ok((key, _)) = hkcu.create_subkey(UNINSTALL_KEY) else {
+fn write_uninstall_entry(scope: Scope, dest: &Path, exe: &Path, size_kb: u32) {
+    let Ok((key, _)) = scope.root().create_subkey(UNINSTALL_KEY) else {
         return;
     };
     let uninstaller = dest.join("Uninstall.exe");
     let _ = key.set_value("DisplayName", &"LastSnap");
     let _ = key.set_value("DisplayVersion", &VERSION);
     let _ = key.set_value("Publisher", &"LastSnap");
+    let _ = key.set_value("Comments", &"The last screenshot app you'll ever need.");
+    let _ = key.set_value("URLInfoAbout", &"https://mrsayrws.github.io/lastsnap/");
+    let _ = key.set_value("HelpLink", &"https://github.com/mrsayrws/lastsnap");
     let _ = key.set_value("DisplayIcon", &format!("{},0", quoted(exe)));
     let _ = key.set_value("InstallLocation", &dest.to_string_lossy().to_string());
     let _ = key.set_value("UninstallString", &format!("{} --uninstall", quoted(&uninstaller)));
     let _ = key.set_value("QuietUninstallString", &format!("{} --uninstall --silent", quoted(&uninstaller)));
-    let _ = key.set_value("NoModify", &1u32);
+    // Windows Settings > Apps > LastSnap > Modify opens LastSnap's own
+    // Settings page, so the app behaves like a built-in Windows feature.
+    let _ = key.set_value("ModifyPath", &format!("{} --view=settings", quoted(exe)));
+    let _ = key.set_value("NoModify", &0u32);
     let _ = key.set_value("NoRepair", &1u32);
     let _ = key.set_value("EstimatedSize", &size_kb.max(1));
 }
 
-fn delete_reg_tree(path: &str) {
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let _ = hkcu.delete_subkey_all(path);
+fn delete_reg_tree(scope: Scope, path: &str) {
+    let _ = scope.root().delete_subkey_all(path);
 }
 
 /// Registers LastSnap as an image viewer so it appears in "Open with" and in
 /// Settings > Default apps. The user still picks the default in Windows.
-fn register_viewer(exe: &Path) {
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+fn register_viewer(scope: Scope, exe: &Path) {
+    let root = scope.root();
     let exe_q = quoted(exe);
     let icon = format!("{},0", exe_q);
     let open_cmd = format!("{} \"%1\"", exe_q);
 
-    if let Ok((k, _)) = hkcu.create_subkey(format!("Software\\Classes\\{}", PROGID)) {
+    if let Ok((k, _)) = root.create_subkey(format!("Software\\Classes\\{}", PROGID)) {
         let _ = k.set_value("", &"LastSnap Image");
         let _ = k.set_value("FriendlyTypeName", &"LastSnap Image");
         if let Ok((di, _)) = k.create_subkey("DefaultIcon") {
@@ -255,7 +443,7 @@ fn register_viewer(exe: &Path) {
     }
 
     let app_key = "Software\\Classes\\Applications\\LastSnap.exe";
-    if let Ok((k, _)) = hkcu.create_subkey(app_key) {
+    if let Ok((k, _)) = root.create_subkey(app_key) {
         let _ = k.set_value("FriendlyAppName", &"LastSnap");
         let _ = k.set_value("ApplicationDescription", &"Screenshot, annotate and OCR with LastSnap");
         if let Ok((di, _)) = k.create_subkey("DefaultIcon") {
@@ -271,7 +459,7 @@ fn register_viewer(exe: &Path) {
         }
     }
 
-    if let Ok((caps, _)) = hkcu.create_subkey(CAPS_KEY) {
+    if let Ok((caps, _)) = root.create_subkey(CAPS_KEY) {
         let _ = caps.set_value("ApplicationName", &"LastSnap");
         let _ = caps.set_value("ApplicationDescription", &"Screenshot, annotate and OCR with LastSnap");
         let _ = caps.set_value("ApplicationIcon", &icon);
@@ -281,35 +469,63 @@ fn register_viewer(exe: &Path) {
             }
         }
     }
-    if let Ok((ra, _)) = hkcu.create_subkey("Software\\RegisteredApplications") {
+    if let Ok((ra, _)) = root.create_subkey("Software\\RegisteredApplications") {
         let _ = ra.set_value("LastSnap", &CAPS_KEY);
+    }
+
+    // Makes "LastSnap" work from Win+R and Start search, like a system app.
+    if let Ok((ap, _)) = root.create_subkey(APP_PATHS_KEY) {
+        let _ = ap.set_value("", &exe.to_string_lossy().to_string());
+        let _ = ap.set_value("Path", &exe.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default());
     }
 }
 
-fn unregister_viewer() {
-    delete_reg_tree("Software\\Classes\\LastSnap.Image");
-    delete_reg_tree("Software\\Classes\\Applications\\LastSnap.exe");
-    delete_reg_tree("Software\\LastSnap");
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    if let Ok(ra) = hkcu.open_subkey_with_flags("Software\\RegisteredApplications", KEY_ALL_ACCESS) {
+fn unregister_viewer(scope: Scope) {
+    delete_reg_tree(scope, "Software\\Classes\\LastSnap.Image");
+    delete_reg_tree(scope, "Software\\Classes\\Applications\\LastSnap.exe");
+    delete_reg_tree(scope, "Software\\LastSnap");
+    delete_reg_tree(scope, APP_PATHS_KEY);
+    if let Ok(ra) = scope
+        .root()
+        .open_subkey_with_flags("Software\\RegisteredApplications", KEY_ALL_ACCESS)
+    {
         let _ = ra.delete_value("LastSnap");
     }
 }
 
 fn installed_location() -> Option<PathBuf> {
-    RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey(UNINSTALL_KEY)
-        .and_then(|k| k.get_value::<String, _>("InstallLocation"))
-        .ok()
-        .map(PathBuf::from)
-        .filter(|p| !p.as_os_str().is_empty())
+    [Scope::Machine, Scope::User]
+        .into_iter()
+        .find_map(|scope| {
+            scope
+                .root()
+                .open_subkey(UNINSTALL_KEY)
+                .and_then(|k| k.get_value::<String, _>("InstallLocation"))
+                .ok()
+                .map(PathBuf::from)
+                .filter(|p| !p.as_os_str().is_empty())
+        })
 }
 
 fn installed_version() -> Option<String> {
-    RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey(UNINSTALL_KEY)
-        .and_then(|k| k.get_value::<String, _>("DisplayVersion"))
-        .ok()
+    [Scope::Machine, Scope::User]
+        .into_iter()
+        .find_map(|scope| {
+            scope
+                .root()
+                .open_subkey(UNINSTALL_KEY)
+                .and_then(|k| k.get_value::<String, _>("DisplayVersion"))
+                .ok()
+        })
+}
+
+fn installed_scope() -> Option<Scope> {
+    [Scope::Machine, Scope::User].into_iter().find(|scope| {
+        scope
+            .root()
+            .open_subkey(UNINSTALL_KEY)
+            .is_ok()
+    })
 }
 
 fn schedule_self_delete(exe: &Path, dir: &Path) {
@@ -334,6 +550,7 @@ fn schedule_self_delete(exe: &Path, dir: &Path) {
 #[derive(Clone)]
 struct InstallOpts {
     dest: PathBuf,
+    scope: Scope,
     startup: bool,
     tray: bool,
     desktop: bool,
@@ -345,9 +562,10 @@ struct InstallOpts {
 }
 
 impl InstallOpts {
-    fn recommended(dest: PathBuf) -> Self {
+    fn recommended(dest: PathBuf, scope: Scope) -> Self {
         Self {
             dest,
+            scope,
             startup: true,
             tray: true,
             desktop: true,
@@ -358,6 +576,46 @@ impl InstallOpts {
             remove_photos: false,
         }
     }
+}
+
+fn scope_install_location(scope: Scope) -> Option<PathBuf> {
+    scope
+        .root()
+        .open_subkey(UNINSTALL_KEY)
+        .and_then(|k| k.get_value::<String, _>("InstallLocation"))
+        .ok()
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+}
+
+fn remove_shortcuts(scope: Scope) {
+    let _ = std::fs::remove_dir_all(start_menu_folder(scope));
+    // Older builds put the shortcut directly in Programs.
+    let _ = std::fs::remove_file(platform::start_menu_dir().join("LastSnap.lnk"));
+    if let Some(desk) = desktop_shortcut(scope) {
+        let _ = std::fs::remove_file(desk);
+    }
+}
+
+/// When switching from a per-user install to an all-users install, remove the
+/// old copy so Windows does not show two LastSnap entries.
+fn cleanup_previous_user_copy(new_dest: &Path) {
+    if !is_elevated() {
+        return;
+    }
+    let Some(old_dest) = scope_install_location(Scope::User) else {
+        return;
+    };
+    if same_file(&old_dest, new_dest) {
+        return;
+    }
+    remove_shortcuts(Scope::User);
+    unregister_viewer(Scope::User);
+    delete_reg_tree(Scope::User, UNINSTALL_KEY);
+    for name in ["LastSnap.exe", "Uninstall.exe", "install.txt"] {
+        let _ = remove_with_retry(&old_dest.join(name));
+    }
+    let _ = std::fs::remove_dir(&old_dest);
 }
 
 #[derive(Default)]
@@ -382,35 +640,57 @@ fn complete_step(prog: &Arc<Mutex<Progress>>, done: &mut f32, total: f32, label:
 }
 
 fn run_install(bundle: &Bundle, opts: &InstallOpts, prog: &Arc<Mutex<Progress>>) -> Result<(), String> {
-    let total = 6.0 + if opts.remove_snip { 1.0 } else { 0.0 } + if opts.remove_photos { 1.0 } else { 0.0 };
+    let total = 5.0
+        + if opts.tray { 1.0 } else { 0.0 }
+        + if opts.remove_snip { 1.0 } else { 0.0 }
+        + if opts.remove_photos { 1.0 } else { 0.0 };
     let mut done = 0.0_f32;
     let dest = opts.dest.clone();
+    let scope = opts.scope;
+    let desc = "LastSnap - screenshot, annotate and OCR";
 
     let label = "Stopping any running copy";
     set_label(prog, label);
     kill_lastsnap();
     complete_step(prog, &mut done, total, label);
 
-    let label = "Copying LastSnap.exe";
+    let label = if scope.is_machine() {
+        "Copying LastSnap.exe to Program Files"
+    } else {
+        "Copying LastSnap.exe"
+    };
     set_label(prog, label);
     std::fs::create_dir_all(&dest)
         .map_err(|e| format!("Could not create {}: {}", dest.display(), e))?;
     let exe = write_installed_file(&dest, "LastSnap.exe", &bundle.app, true)?;
+    let uninstaller = write_installed_file(&dest, "Uninstall.exe", &bundle.host, true)?;
+    write_scope_file(&dest, scope)?;
     complete_step(prog, &mut done, total, label);
 
-    let label = "Writing the uninstaller";
+    let label = "Creating Start menu entries";
     set_label(prog, label);
-    write_installed_file(&dest, "Uninstall.exe", &bundle.host, true)?;
-    complete_step(prog, &mut done, total, label);
-
-    let label = "Creating shortcuts";
-    set_label(prog, label);
-    let start_lnk = start_menu_shortcut();
-    platform::create_shortcut(&start_lnk, &exe, "", "LastSnap - screenshot, annotate and OCR")
+    let folder = start_menu_folder(scope);
+    std::fs::create_dir_all(&folder)
+        .map_err(|e| format!("Could not create {}: {}", folder.display(), e))?;
+    platform::create_shortcut(&folder.join("LastSnap.lnk"), &exe, "", desc)
         .map_err(|e| format!("Could not create the Start Menu shortcut: {}", e))?;
-    if let Some(desk) = desktop_shortcut() {
+    let _ = platform::create_shortcut(
+        &folder.join("LastSnap Settings.lnk"),
+        &exe,
+        "--view=settings",
+        "LastSnap settings - theme, OCR languages, startup and clipboard",
+    );
+    let _ = platform::create_shortcut(
+        &folder.join("Uninstall LastSnap.lnk"),
+        &uninstaller,
+        "--uninstall",
+        "Uninstall LastSnap",
+    );
+    // Remove the old flat shortcut from earlier builds.
+    let _ = std::fs::remove_file(platform::start_menu_dir().join("LastSnap.lnk"));
+    if let Some(desk) = desktop_shortcut(scope) {
         if opts.desktop {
-            let _ = platform::create_shortcut(&desk, &exe, "", "LastSnap - screenshot, annotate and OCR");
+            let _ = platform::create_shortcut(&desk, &exe, "", desc);
         } else {
             let _ = std::fs::remove_file(&desk);
         }
@@ -419,10 +699,10 @@ fn run_install(bundle: &Bundle, opts: &InstallOpts, prog: &Arc<Mutex<Progress>>)
 
     let label = "Registering with Windows";
     set_label(prog, label);
-    let size_kb = (bundle.app.len() / 1024) as u32;
-    write_uninstall_entry(&dest, &exe, size_kb);
+    let size_kb = ((bundle.app.len() + bundle.host.len()) / 1024) as u32;
+    write_uninstall_entry(scope, &dest, &exe, size_kb);
     if opts.default_viewer {
-        register_viewer(&exe);
+        register_viewer(scope, &exe);
     }
     complete_step(prog, &mut done, total, label);
 
@@ -434,12 +714,18 @@ fn run_install(bundle: &Bundle, opts: &InstallOpts, prog: &Arc<Mutex<Progress>>)
     cfg.printscreen_capture = opts.printscreen;
     cfg.replace_ctrl_v = opts.ctrl_v;
     cfg.save().map_err(|e| format!("Could not save settings: {}", e))?;
+    // Startup is a per-account preference, so it always lives in HKCU even
+    // for an all-users install.
     set_run_entry(opts.startup, &exe);
     if opts.printscreen {
         // Turn off Windows' own Print Screen snipping so the key is ours.
         let _ = platform::set_printscreen_for_snipping(false);
     }
     complete_step(prog, &mut done, total, label);
+
+    if scope.is_machine() {
+        cleanup_previous_user_copy(&dest);
+    }
 
     if opts.remove_snip {
         let label = "Removing the Windows Snipping Tool";
@@ -451,6 +737,13 @@ fn run_install(bundle: &Bundle, opts: &InstallOpts, prog: &Arc<Mutex<Progress>>)
         let label = "Removing the Windows Photos app";
         set_label(prog, label);
         let _ = platform::remove_appx("Microsoft.Windows.Photos");
+        complete_step(prog, &mut done, total, label);
+    }
+
+    if opts.tray {
+        let label = "Starting LastSnap in the background";
+        set_label(prog, label);
+        launch_app(&exe, "--background");
         complete_step(prog, &mut done, total, label);
     }
 
@@ -467,7 +760,13 @@ fn run_install(bundle: &Bundle, opts: &InstallOpts, prog: &Arc<Mutex<Progress>>)
 
 /// Returns `true` when the uninstaller is running from inside the install
 /// folder and therefore has to delete itself after the process exits.
-fn run_uninstall(dest: &Path, self_exe: &Path, keep_settings: bool, prog: &Arc<Mutex<Progress>>) -> Result<bool, String> {
+fn run_uninstall(
+    dest: &Path,
+    self_exe: &Path,
+    keep_settings: bool,
+    scope: Scope,
+    prog: &Arc<Mutex<Progress>>,
+) -> Result<bool, String> {
     let total = 5.0_f32;
     let mut done = 0.0_f32;
 
@@ -478,9 +777,10 @@ fn run_uninstall(dest: &Path, self_exe: &Path, keep_settings: bool, prog: &Arc<M
 
     let label = "Removing shortcuts";
     set_label(prog, label);
-    let _ = std::fs::remove_file(start_menu_shortcut());
-    if let Some(desk) = desktop_shortcut() {
-        let _ = std::fs::remove_file(desk);
+    remove_shortcuts(scope);
+    if scope.is_machine() && is_elevated() {
+        // Clean up any leftover per-account entries too.
+        remove_shortcuts(Scope::User);
     }
     complete_step(prog, &mut done, total, label);
 
@@ -488,8 +788,12 @@ fn run_uninstall(dest: &Path, self_exe: &Path, keep_settings: bool, prog: &Arc<M
     set_label(prog, label);
     set_run_entry(false, self_exe);
     let _ = platform::set_printscreen_for_snipping(true);
-    unregister_viewer();
-    delete_reg_tree(UNINSTALL_KEY);
+    unregister_viewer(scope);
+    delete_reg_tree(scope, UNINSTALL_KEY);
+    if scope.is_machine() && is_elevated() {
+        unregister_viewer(Scope::User);
+        delete_reg_tree(Scope::User, UNINSTALL_KEY);
+    }
     complete_step(prog, &mut done, total, label);
 
     let label = "Removing program files";
@@ -499,6 +803,7 @@ fn run_uninstall(dest: &Path, self_exe: &Path, keep_settings: bool, prog: &Arc<M
     let _ = remove_with_retry(&exe);
     let _ = std::fs::remove_file(dest.join("LastSnap.exe.new"));
     let _ = std::fs::remove_file(dest.join("Uninstall.exe.new"));
+    let _ = std::fs::remove_file(dest.join(SCOPE_FILE));
     if !keep_settings {
         let cfg_dir = Config::dir();
         let _ = std::fs::remove_dir_all(&cfg_dir);
@@ -539,13 +844,23 @@ fn same_file(a: &Path, b: &Path) -> bool {
 fn silent_main(args: &Args) -> i32 {
     let prog = Arc::new(Mutex::new(Progress::default()));
     if args.uninstall {
+        let mut scope = args.scope.or_else(installed_scope);
+        let fallback = scope.map(|s| s.default_dest()).unwrap_or_else(default_dest);
         let dest = args
             .dir
             .clone()
+            .or_else(|| scope.and_then(scope_install_location))
             .or_else(installed_location)
-            .unwrap_or_else(default_dest);
+            .unwrap_or(fallback);
+        if scope.is_none() {
+            scope = read_scope_file(&dest);
+        }
+        let scope = scope.unwrap_or(Scope::User);
+        if scope.is_machine() && !is_elevated() {
+            return 4; // Run the uninstaller as administrator.
+        }
         let self_exe = std::env::current_exe().unwrap_or_default();
-        return match run_uninstall(&dest, &self_exe, args.keep_settings, &prog) {
+        return match run_uninstall(&dest, &self_exe, args.keep_settings, scope, &prog) {
             Ok(needs_self_delete) => {
                 if needs_self_delete {
                     schedule_self_delete(&self_exe, &dest);
@@ -559,8 +874,22 @@ fn silent_main(args: &Args) -> i32 {
         Ok(b) => b,
         Err(_) => return 2,
     };
-    let dest = args.dir.clone().unwrap_or_else(default_dest);
-    let opts = InstallOpts::recommended(dest);
+    let scope = args
+        .scope
+        .unwrap_or(if is_elevated() { Scope::Machine } else { Scope::User });
+    if scope.is_machine() && !is_elevated() {
+        return 4; // Ask the caller to run setup as administrator.
+    }
+    let dest = args.dir.clone().unwrap_or_else(|| scope.default_dest());
+    let mut opts = InstallOpts::recommended(dest, scope);
+    opts.startup = !args.no_startup;
+    opts.tray = !args.no_tray;
+    opts.desktop = !args.no_desktop;
+    opts.printscreen = !args.no_printscreen;
+    opts.ctrl_v = args.ctrl_v;
+    opts.default_viewer = !args.no_viewer;
+    opts.remove_snip = args.remove_snip;
+    opts.remove_photos = args.remove_photos;
     match run_install(&bundle, &opts, &prog) {
         Ok(()) => 0,
         Err(_) => 3,
@@ -588,8 +917,14 @@ struct SetupApp {
     bundle: Option<Bundle>,
     load_error: Option<String>,
 
-    // Install options
+    // Install / uninstall scope
+    scope: Scope,
+    existing_scope: Option<Scope>,
     dest: String,
+    dest_custom: bool,
+    elevation_error: Option<String>,
+
+    // Install options
     opt_startup: bool,
     opt_tray: bool,
     opt_desktop: bool,
@@ -612,6 +947,53 @@ struct SetupApp {
     dest_for_action: PathBuf,
     launch_after: bool,
     open_default_apps: bool,
+    auto_install: bool,
+    auto_uninstall: bool,
+}
+
+fn quote_arg(path: &Path) -> String {
+    format!("\"{}\"", path.display())
+}
+
+fn elevate_install(opts: &InstallOpts) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("Cannot locate setup: {}", e))?;
+    let mut args = String::from("--elevated-install --machine --dir ");
+    args.push_str(&quote_arg(&opts.dest));
+    if !opts.startup {
+        args.push_str(" --no-startup");
+    }
+    if !opts.tray {
+        args.push_str(" --no-tray");
+    }
+    if !opts.desktop {
+        args.push_str(" --no-desktop");
+    }
+    if !opts.printscreen {
+        args.push_str(" --no-printscreen");
+    }
+    if opts.ctrl_v {
+        args.push_str(" --ctrl-v");
+    }
+    if !opts.default_viewer {
+        args.push_str(" --no-viewer");
+    }
+    if opts.remove_snip {
+        args.push_str(" --remove-snip");
+    }
+    if opts.remove_photos {
+        args.push_str(" --remove-photos");
+    }
+    shell_execute_runas(&exe, &args)
+}
+
+fn elevate_uninstall(dest: &Path, keep_settings: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("Cannot locate the uninstaller: {}", e))?;
+    let mut args = String::from("--uninstall --elevated-uninstall --machine --dir ");
+    args.push_str(&quote_arg(dest));
+    if keep_settings {
+        args.push_str(" --keep-settings");
+    }
+    shell_execute_runas(&exe, &args)
 }
 
 impl SetupApp {
@@ -638,13 +1020,28 @@ impl SetupApp {
             None
         };
 
-        let dest = args.dir.clone().unwrap_or_else(default_dest);
+        let existing_scope = installed_scope();
+        let mut scope = args.scope.or(existing_scope).unwrap_or(Scope::Machine);
+
+        // When the uninstaller is launched from the install folder, prefer the
+        // scope recorded next to the files over the registry.
+        let dir_hint = args.dir.clone().or_else(|| scope_install_location(scope));
+        if uninstall_mode {
+            if let Some(dir) = &dir_hint {
+                if let Some(recorded) = read_scope_file(dir) {
+                    scope = args.scope.unwrap_or(recorded);
+                }
+            }
+        }
+
+        let dest = args
+            .dir
+            .clone()
+            .or_else(|| scope_install_location(scope))
+            .or_else(installed_location)
+            .unwrap_or_else(|| scope.default_dest());
+
         let installed_version = installed_version().unwrap_or_else(|| VERSION.to_string());
-        let installed_dest = if uninstall_mode {
-            args.dir.clone().or_else(installed_location).unwrap_or_else(default_dest)
-        } else {
-            dest.clone()
-        };
 
         let (snip_installed, photos_installed) = if uninstall_mode {
             (false, false)
@@ -655,49 +1052,75 @@ impl SetupApp {
             )
         };
 
+        let elevated_install = args.elevated_install && !uninstall_mode;
+        let mut opt_startup = true;
+        let mut opt_tray = true;
+        let mut opt_desktop = true;
+        let mut opt_printscreen = true;
+        let mut opt_ctrl_v = false;
+        let mut opt_default_viewer = true;
+        let mut opt_remove_snip = false;
+        let mut opt_remove_photos = false;
+        if elevated_install {
+            opt_startup = !args.no_startup;
+            opt_tray = !args.no_tray;
+            opt_desktop = !args.no_desktop;
+            opt_printscreen = !args.no_printscreen;
+            opt_ctrl_v = args.ctrl_v;
+            opt_default_viewer = !args.no_viewer;
+            opt_remove_snip = args.remove_snip;
+            opt_remove_photos = args.remove_photos;
+        }
+
         Self {
             pal,
             uninstall_mode,
             page: if uninstall_mode { Page::UninstallOptions } else { Page::Options },
             bundle,
             load_error,
-            dest: if uninstall_mode {
-                installed_dest.to_string_lossy().to_string()
-            } else {
-                dest.to_string_lossy().to_string()
-            },
-            opt_startup: true,
-            opt_tray: true,
-            opt_desktop: true,
-            opt_printscreen: true,
-            opt_ctrl_v: false,
-            opt_default_viewer: true,
-            opt_remove_snip: false,
-            opt_remove_photos: false,
+            scope,
+            existing_scope,
+            dest: dest.to_string_lossy().to_string(),
+            dest_custom: args.dir.is_some(),
+            elevation_error: None,
+            opt_startup,
+            opt_tray,
+            opt_desktop,
+            opt_printscreen,
+            opt_ctrl_v,
+            opt_default_viewer,
+            opt_remove_snip,
+            opt_remove_photos,
             snip_installed,
             photos_installed,
             installed_version,
-            keep_settings: false,
+            keep_settings: args.keep_settings,
             prog: Arc::new(Mutex::new(Progress::default())),
             rx: None,
             result: None,
-            dest_for_action: installed_dest,
+            dest_for_action: dest,
             launch_after: true,
             open_default_apps: true,
+            auto_install: elevated_install,
+            auto_uninstall: args.elevated_uninstall && uninstall_mode,
         }
     }
 
-    fn close(&self, ctx: &Context) {
-        ctx.send_viewport_cmd(ViewportCommand::Close);
+    fn set_scope(&mut self, scope: Scope) {
+        if self.scope == scope {
+            return;
+        }
+        self.scope = scope;
+        if !self.dest_custom {
+            self.dest = scope.default_dest().to_string_lossy().to_string();
+        }
+        self.elevation_error = None;
     }
 
-    fn start_install(&mut self, ctx: &Context) {
-        let Some(bundle) = self.bundle.take() else {
-            return;
-        };
-        let dest = PathBuf::from(self.dest.trim());
-        let opts = InstallOpts {
-            dest: dest.clone(),
+    fn install_opts(&self) -> InstallOpts {
+        InstallOpts {
+            dest: PathBuf::from(self.dest.trim()),
+            scope: self.scope,
             startup: self.opt_startup,
             tray: self.opt_tray,
             desktop: self.opt_desktop,
@@ -706,8 +1129,30 @@ impl SetupApp {
             default_viewer: self.opt_default_viewer,
             remove_snip: self.opt_remove_snip && self.snip_installed,
             remove_photos: self.opt_remove_photos && self.photos_installed,
+        }
+    }
+
+    fn close(&self, ctx: &Context) {
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+
+    fn start_install(&mut self, ctx: &Context) {
+        self.auto_install = false;
+        let opts = self.install_opts();
+        if opts.scope.is_machine() && !is_elevated() {
+            match elevate_install(&opts) {
+                Ok(()) => self.close(ctx),
+                Err(e) => {
+                    self.elevation_error = Some(e);
+                    ctx.request_repaint();
+                }
+            }
+            return;
+        }
+        let Some(bundle) = self.bundle.take() else {
+            return;
         };
-        self.dest_for_action = dest;
+        self.dest_for_action = opts.dest.clone();
         self.prog = Arc::new(Mutex::new(Progress::default()));
         let prog = self.prog.clone();
         let (tx, rx) = mpsc::channel();
@@ -724,8 +1169,20 @@ impl SetupApp {
     }
 
     fn start_uninstall(&mut self, ctx: &Context) {
+        self.auto_uninstall = false;
         let dest = self.dest_for_action.clone();
+        if self.scope.is_machine() && !is_elevated() {
+            match elevate_uninstall(&dest, self.keep_settings) {
+                Ok(()) => self.close(ctx),
+                Err(e) => {
+                    self.elevation_error = Some(e);
+                    ctx.request_repaint();
+                }
+            }
+            return;
+        }
         let keep = self.keep_settings;
+        let scope = self.scope;
         self.prog = Arc::new(Mutex::new(Progress::default()));
         let prog = self.prog.clone();
         let (tx, rx) = mpsc::channel();
@@ -736,7 +1193,7 @@ impl SetupApp {
             .name("lastsnap-uninstall".into())
             .spawn(move || {
                 let self_exe = std::env::current_exe().unwrap_or_default();
-                let _ = tx.send(run_uninstall(&dest, &self_exe, keep, &prog));
+                let _ = tx.send(run_uninstall(&dest, &self_exe, keep, scope, &prog));
             })
             .ok();
         ctx.request_repaint();
@@ -848,7 +1305,7 @@ impl SetupApp {
             .show(ctx, |ui| {
                 ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     ui.add_space(16.0);
-                    Self::hero(ui, &pal, "Install LastSnap", "The last screenshot app you'll ever need.  ·  Windows 10 & 11  ·  Native Rust, no admin needed.");
+                    Self::hero(ui, &pal, "Install LastSnap", "The last screenshot app you'll ever need.  ·  Windows 10 & 11  ·  Native Rust, installs into Windows.");
 
                     if let Some(err) = self.load_error.clone() {
                         ui.add_space(12.0);
@@ -861,23 +1318,100 @@ impl SetupApp {
                             ui.label(RichText::new(err).font(semibold(13.0)).color(pal.inverse_text));
                         });
                     }
+                    if let Some(err) = self.elevation_error.clone() {
+                        ui.add_space(12.0);
+                        let frame = egui::Frame::NONE
+                            .fill(pal.inverse_bg)
+                            .corner_radius(CornerRadius::same(14))
+                            .inner_margin(egui::Margin::same(16));
+                        frame.show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(RichText::new(err).font(semibold(13.0)).color(pal.inverse_text));
+                        });
+                    }
 
                     ui.add_space(12.0);
+                    // ---- Install scope --------------------------------------
+                    let scope = self.scope;
+                    let mut chosen = scope;
+                    card_frame(&pal, 16, 16).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        Self::card_header(
+                            ui,
+                            &pal,
+                            "Install for",
+                            "Setup can live in Windows like a built-in feature.",
+                        );
+                        if scope_row(
+                            ui,
+                            &pal,
+                            "All users on this PC",
+                            "Program Files  ·  Start menu, Windows Settings and uninstall for every account",
+                            scope == Scope::Machine,
+                            "System",
+                        ) {
+                            chosen = Scope::Machine;
+                        }
+                        ui.add_space(8.0);
+                        if scope_row(
+                            ui,
+                            &pal,
+                            "Just me",
+                            "Your Windows account only  ·  installs to AppData  ·  no admin prompt",
+                            scope == Scope::User,
+                            if self.existing_scope == Some(Scope::User) { "Current" } else { "No admin" },
+                        ) {
+                            chosen = Scope::User;
+                        }
+                        if scope == Scope::Machine {
+                            ui.add_space(10.0);
+                            let line = if is_elevated() {
+                                "Administrator permission is ready. LastSnap will be registered in Windows Settings and the Start menu."
+                            } else if self.existing_scope == Some(Scope::User) {
+                                "Windows will ask for administrator permission once, then replace your current per-user install with the system install."
+                            } else {
+                                "Windows will ask for administrator permission once. LastSnap Settings, uninstall and image support then appear inside Windows."
+                            };
+                            info_line(ui, &pal, Icon::Lock, line);
+                        } else if self.existing_scope == Some(Scope::Machine) {
+                            ui.add_space(10.0);
+                            info_line(
+                                ui,
+                                &pal,
+                                Icon::Lock,
+                                "LastSnap is already installed for all users. Pick \"All users\" to upgrade it, or uninstall it first.",
+                            );
+                        }
+                    });
+                    if chosen != scope {
+                        self.set_scope(chosen);
+                    }
+
+                    ui.add_space(10.0);
                     // ---- Destination ----------------------------------------
                     card_frame(&pal, 16, 16).show(ui, |ui| {
                         ui.set_width(ui.available_width());
+                        let machine = self.scope.is_machine();
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 ui.label(RichText::new("Install location").font(semibold(13.5)).color(pal.text));
                                 ui.add_space(1.0);
                                 ui.label(
-                                    RichText::new("Installed only for your Windows account.")
-                                        .font(regular(11.5))
-                                        .color(pal.text_secondary),
+                                    RichText::new(if machine {
+                                        "Stored in Program Files for every Windows account on this PC."
+                                    } else {
+                                        "Installed only for your Windows account."
+                                    })
+                                    .font(regular(11.5))
+                                    .color(pal.text_secondary),
                                 );
                             });
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                badge(ui, &pal, "No admin", Some(Icon::Lock), false);
+                                if machine {
+                                    badge(ui, &pal, "System", Some(Icon::Bolt), true);
+                                } else {
+                                    badge(ui, &pal, "No admin", Some(Icon::Lock), false);
+                                }
                             });
                         });
                         ui.add_space(10.0);
@@ -893,7 +1427,7 @@ impl SetupApp {
                             StrokeKind::Inside,
                         );
                         let edit_rect = rect.shrink2(vec2(12.0, 8.0));
-                        ui.put(
+                        let edit_resp = ui.put(
                             edit_rect,
                             egui::TextEdit::singleline(&mut self.dest)
                                 .frame(false)
@@ -902,6 +1436,9 @@ impl SetupApp {
                                 .desired_width(edit_rect.width())
                                 .margin(egui::Margin::same(0)),
                         );
+                        if edit_resp.changed() {
+                            self.dest_custom = true;
+                        }
                         let browse_pos = pos2(rect.right() + 8.0, rect.top());
                         let browse_rect = Rect::from_min_size(browse_pos, vec2(browse_w, field_h));
                         let resp = ui
@@ -939,6 +1476,7 @@ impl SetupApp {
                             }
                             if let Some(dir) = dlg.pick_folder() {
                                 self.dest = dir.join("LastSnap").to_string_lossy().to_string();
+                                self.dest_custom = true;
                             }
                         }
                     });
@@ -947,20 +1485,20 @@ impl SetupApp {
                     // ---- Shortcuts & startup --------------------------------
                     card_frame(&pal, 16, 16).show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        Self::card_header(ui, &pal, "Shortcuts & startup", "How LastSnap shows up on your desktop.");
+                        Self::card_header(ui, &pal, "Shortcuts & startup", "LastSnap, LastSnap Settings and Uninstall are added to the Start menu.");
                         Self::option_row(
                             ui, &pal,
                             "Launch at startup",
-                            "Start quietly in the tray when you sign in to Windows.",
+                            "Start quietly in the background when you sign in, so Ctrl+Shift+S is ready instantly.",
                             &mut self.opt_startup,
                             true,
-                            None,
+                            Some("Instant"),
                         );
                         Self::row_divider(ui, &pal);
                         Self::option_row(
                             ui, &pal,
-                            "Keep running in the tray",
-                            "Closing the window hides it so Ctrl+Shift+S keeps working.",
+                            "Keep running in the background",
+                            "Closing the window keeps LastSnap alive in the tray, like a built-in Windows feature.",
                             &mut self.opt_tray,
                             true,
                             None,
@@ -1061,10 +1599,28 @@ impl SetupApp {
                 });
             });
 
-        let can_install = self.bundle.is_some() && !self.dest.trim().is_empty();
-        self.footer(ctx, &format!("LastSnap {}  ·  MIT licensed  ·  Built with Rust", VERSION), |app, ui| {
-            if button(ui, &pal, "Install LastSnap", Some(Icon::ArrowRight), ButtonKind::Primary, 170.0, 38.0)
-                .on_hover_text("Install LastSnap for this account")
+        let scope = self.scope;
+        let blocked = self.existing_scope == Some(Scope::Machine) && scope == Scope::User;
+        let can_install = self.bundle.is_some() && !self.dest.trim().is_empty() && !blocked;
+        let hint = if blocked {
+            "Uninstall the all-users copy before installing for one account.".to_string()
+        } else if scope.is_machine() && !is_elevated() {
+            "Windows will ask for administrator permission once.".to_string()
+        } else {
+            format!("LastSnap {}  ·  MIT licensed  ·  Built with Rust", VERSION)
+        };
+        let button_label = if scope.is_machine() {
+            "Install for all users"
+        } else {
+            "Install for me"
+        };
+        self.footer(ctx, &hint, |app, ui| {
+            if button(ui, &pal, button_label, Some(Icon::ArrowRight), ButtonKind::Primary, 190.0, 38.0)
+                .on_hover_text(if scope.is_machine() {
+                    "Install LastSnap into Program Files for every account on this PC"
+                } else {
+                    "Install LastSnap for this account only"
+                })
                 .clicked()
                 && can_install
             {
@@ -1250,9 +1806,13 @@ impl SetupApp {
                     ui.label(RichText::new("LastSnap is ready").font(theme::bold(28.0)).color(pal.text));
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new(format!("Version {} is installed in", VERSION))
-                            .font(regular(13.5))
-                            .color(pal.text_secondary),
+                        RichText::new(format!(
+                            "Version {} is installed for {} in",
+                            VERSION,
+                            self.scope.label()
+                        ))
+                        .font(regular(13.5))
+                        .color(pal.text_secondary),
                     );
                     ui.label(
                         RichText::new(dest.to_string_lossy().to_string())
@@ -1275,8 +1835,22 @@ impl SetupApp {
                                 "Ctrl+Shift+V opens the clipboard palette in any app.".to_string()
                             },
                         ));
+                        rows.push((
+                            Icon::Settings,
+                            if self.scope.is_machine() {
+                                "Settings live in Windows: Start menu › LastSnap › LastSnap Settings, or Settings › Apps › LastSnap › Modify.".to_string()
+                            } else {
+                                "Settings are in Start menu › LastSnap › LastSnap Settings, or the tray icon.".to_string()
+                            },
+                        ));
+                        if self.opt_tray {
+                            rows.push((
+                                Icon::Bolt,
+                                "LastSnap is running in the background — close the window any time and it stays ready.".to_string(),
+                            ));
+                        }
                         if self.opt_startup {
-                            rows.push((Icon::Bolt, "LastSnap starts quietly in the tray when you sign in.".to_string()));
+                            rows.push((Icon::Bolt, "LastSnap starts quietly in the background when you sign in to Windows.".to_string()));
                         }
                         if self.opt_default_viewer {
                             rows.push((
@@ -1303,7 +1877,7 @@ impl SetupApp {
                     });
                     ui.add_space(16.0);
                     let mut launch = self.launch_after;
-                    if check_row(ui, &pal, "Launch LastSnap now", &mut launch) {
+                    if check_row(ui, &pal, "Open LastSnap now", &mut launch) {
                         self.launch_after = launch;
                     }
                     if self.opt_default_viewer {
@@ -1347,7 +1921,7 @@ impl SetupApp {
                 if ok2 {
                     if app.launch_after {
                         let exe = app.dest_for_action.join("LastSnap.exe");
-                        let _ = std::process::Command::new(exe).arg("--view=home").spawn();
+                        launch_app(&exe, "--view=home");
                     }
                     if app.open_default_apps && opt_default_viewer {
                         let _ = platform::open_uri("ms-settings:defaultapps");
@@ -1367,16 +1941,37 @@ impl SetupApp {
             .frame(egui::Frame::NONE.fill(pal.bg).inner_margin(egui::Margin::symmetric(24, 0)))
             .show(ctx, |ui| {
                 ui.add_space(22.0);
-                Self::hero(ui, &pal, "Uninstall LastSnap", &format!("Version {}  ·  {}", self.installed_version, dest.display()));
+                Self::hero(
+                    ui,
+                    &pal,
+                    "Uninstall LastSnap",
+                    &format!(
+                        "Version {}  ·  installed for {}  ·  {}",
+                        self.installed_version,
+                        self.scope.label(),
+                        dest.display()
+                    ),
+                );
+                if let Some(err) = self.elevation_error.clone() {
+                    ui.add_space(12.0);
+                    let frame = egui::Frame::NONE
+                        .fill(pal.inverse_bg)
+                        .corner_radius(CornerRadius::same(14))
+                        .inner_margin(egui::Margin::same(16));
+                    frame.show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(RichText::new(err).font(semibold(13.0)).color(pal.inverse_text));
+                    });
+                }
                 ui.add_space(16.0);
                 card_frame(&pal, 16, 16).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     Self::card_header(ui, &pal, "What will be removed", "Everything below is cleaned up automatically.");
                     for (ic, line) in [
-                        (Icon::Folder, "The LastSnap program files and uninstaller"),
-                        (Icon::Capture, "Start Menu and desktop shortcuts"),
+                        (Icon::Folder, "The LastSnap program files, Settings shortcut and uninstaller"),
+                        (Icon::Capture, "Start menu entries and the desktop shortcut"),
+                        (Icon::Settings, "Windows Settings entry and image viewer registration"),
                         (Icon::Bolt, "Startup entry, Print Screen and Ctrl+V integration"),
-                        (Icon::Image, "Image viewer registration"),
                     ] {
                         ui.horizontal(|ui| {
                             let (r, _) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::hover());
@@ -1402,10 +1997,24 @@ impl SetupApp {
                                 .color(pal.text_secondary),
                         );
                     });
+                    if self.scope.is_machine() && !is_elevated() {
+                        ui.add_space(8.0);
+                        info_line(
+                            ui,
+                            &pal,
+                            Icon::Lock,
+                            "Windows will ask for administrator permission to remove the all-users install.",
+                        );
+                    }
                 });
             });
 
-        self.footer(ctx, "You can reinstall LastSnap at any time.", |app, ui| {
+        let hint = if self.scope.is_machine() && !is_elevated() {
+            "Windows will ask for administrator permission once."
+        } else {
+            "You can reinstall LastSnap at any time."
+        };
+        self.footer(ctx, hint, |app, ui| {
             if button(ui, &pal, "Uninstall LastSnap", Some(Icon::Trash), ButtonKind::Primary, 178.0, 38.0).clicked() {
                 app.start_uninstall(ui.ctx());
             }
@@ -1464,6 +2073,103 @@ impl SetupApp {
     }
 }
 
+fn info_line(ui: &mut Ui, pal: &Palette, icon: Icon, text: &str) {
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(15.0, 15.0), Sense::hover());
+        paint_icon(ui.painter(), r, icon, pal.text_muted, pal.panel);
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(text)
+                .font(regular(11.5))
+                .color(pal.text_secondary),
+        );
+    });
+}
+
+/// Radio-style choice row for "Install for all users" / "Just me".
+/// Returns true when clicked.
+fn scope_row(
+    ui: &mut Ui,
+    pal: &Palette,
+    title: &str,
+    subtitle: &str,
+    selected: bool,
+    badge_text: &str,
+) -> bool {
+    let width = ui.available_width();
+    let h = 62.0_f32;
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, h), Sense::click());
+    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+    let hovered = resp.hovered();
+    let painter = ui.painter();
+    let fill = if selected {
+        pal.panel_soft
+    } else if hovered {
+        pal.hover
+    } else {
+        pal.panel
+    };
+    let stroke = if selected || hovered {
+        pal.border_strong
+    } else {
+        pal.border
+    };
+    painter.rect_filled(rect, CornerRadius::same(12), fill);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(12),
+        Stroke::new(1.0_f32, stroke),
+        StrokeKind::Inside,
+    );
+
+    let center = pos2(rect.left() + 22.0, rect.center().y);
+    painter.circle_stroke(
+        center,
+        8.0,
+        Stroke::new(
+            1.5_f32,
+            if selected { pal.text } else { pal.border_strong },
+        ),
+    );
+    if selected {
+        painter.circle_filled(center, 4.2, pal.text);
+    }
+
+    let title_gal = painter.layout_no_wrap(title.to_string(), semibold(13.5), pal.text);
+    let sub_gal = painter.layout_no_wrap(subtitle.to_string(), regular(11.5), pal.text_secondary);
+    painter.galley(
+        pos2(rect.left() + 44.0, rect.center().y - title_gal.size().y - 0.5),
+        title_gal,
+        pal.text,
+    );
+    painter.galley(
+        pos2(rect.left() + 44.0, rect.center().y + 3.0),
+        sub_gal,
+        pal.text_secondary,
+    );
+
+    let badge_gal = painter.layout_no_wrap(badge_text.to_string(), semibold(10.0), pal.text_secondary);
+    let bw = badge_gal.size().x + 22.0;
+    let br = Rect::from_min_size(
+        pos2(rect.right() - bw - 14.0, rect.center().y - 11.0),
+        vec2(bw, 22.0),
+    );
+    painter.rect_filled(br, CornerRadius::same(11), pal.panel_soft);
+    painter.rect_stroke(
+        br,
+        CornerRadius::same(11),
+        Stroke::new(1.0_f32, pal.border),
+        StrokeKind::Inside,
+    );
+    painter.galley(
+        pos2(br.left() + 11.0, br.center().y - badge_gal.size().y * 0.5),
+        badge_gal,
+        pal.text_secondary,
+    );
+
+    resp.clicked()
+}
+
 fn disabled_toggle(ui: &mut Ui, pal: &Palette) {
     let (rect, _) = ui.allocate_exact_size(vec2(42.0, 24.0), Sense::hover());
     let track = rect.shrink2(vec2(1.0, 2.0));
@@ -1514,6 +2220,16 @@ fn check_row(ui: &mut Ui, pal: &Palette, label: &str, value: &mut bool) -> bool 
 impl eframe::App for SetupApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.poll_worker(ctx);
+        if self.auto_install && self.page == Page::Options && self.rx.is_none() {
+            if self.bundle.is_some() {
+                self.start_install(ctx);
+            } else {
+                self.auto_install = false;
+            }
+        }
+        if self.auto_uninstall && self.page == Page::UninstallOptions && self.rx.is_none() {
+            self.start_uninstall(ctx);
+        }
         self.titlebar(ctx);
         match self.page {
             Page::Options => self.options_page(ctx),

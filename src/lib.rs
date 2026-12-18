@@ -37,5 +37,5 @@ pub fn debug_log(line: &str) {
 
 pub const APP_NAME: &str = "LastSnap";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const WEBSITE: &str = "https://lastsnap-app.github.io/lastsnap/";
-pub const GITHUB: &str = "https://github.com/lastsnap-app/lastsnap";
+pub const WEBSITE: &str = "https://mrsayrws.github.io/lastsnap/";
+pub const GITHUB: &str = "https://github.com/mrsayrws/lastsnap";

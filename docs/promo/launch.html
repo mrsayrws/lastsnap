@@ -338,11 +338,11 @@
     </div>
     <div class="b6-cards">
       <div class="b6-card" data-card="0">
-        <div class="b6-top"><span class="b6-num" data-num="15">0</span><span class="b6-unit">MB</span></div>
-        <div><p class="b6-label">One-click installer</p><p class="b6-desc">Per-user setup. No admin rights, no UAC prompt.</p></div>
+        <div class="b6-top"><span class="b6-num" data-num="14.5">0</span><span class="b6-unit">MB</span></div>
+        <div><p class="b6-label">One-click installer</p><p class="b6-desc">Installs into Program Files. Settings live in Windows.</p></div>
       </div>
       <div class="b6-card" data-card="1">
-        <div class="b6-top"><span class="b6-num" data-num="9.4">0</span><span class="b6-unit">MB</span></div>
+        <div class="b6-top"><span class="b6-num" data-num="8.9">0</span><span class="b6-unit">MB</span></div>
         <div><p class="b6-label">The whole app</p><p class="b6-desc">One native .exe. No Electron, no bundled browser.</p></div>
       </div>
       <div class="b6-card" data-card="2">
@@ -367,10 +367,10 @@
       <div class="b7-meta" id="b7-meta">Free &amp; open source · MIT · Windows 10 &amp; 11 · English &amp; Arabic</div>
       <div class="b7-url" id="b7-url">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.36.41.36 1.11.36 2.19 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
-        github.com/lastsnap-app/lastsnap
+        github.com/mrsayrws/lastsnap
       </div>
     </div>
-    <div class="b7-foot" id="b7-foot">Download for Windows · lastsnap-app.github.io/lastsnap</div>
+    <div class="b7-foot" id="b7-foot">Download for Windows · mrsayrws.github.io/lastsnap</div>
   </section>
 
 </div>
@@ -549,7 +549,7 @@
     (function () {
       fadeRise($('b6-kicker'), t, 20.1, 20.55, 14);
       slideUp($('b6-h'), t, 20.14, 20.82, 112);
-      var targets = [15, 9.4, 0.37, 0];
+      var targets = [14.5, 8.9, 0.37, 0];
       for (var i = 0; i < b6cards.length; i++) {
         var a = 20.36 + i * .13;
         var cp = easeOut(prog(t, a, a + .58));
@@ -557,7 +557,7 @@
         b6cards[i].style.transform = 'translateY(' + ((1 - cp) * 46).toFixed(2) + 'px) scale(' + (.965 + .035 * cp).toFixed(4) + ')';
         var v = targets[i] * easeOut(prog(t, a + .12, a + 1.35));
         var txt;
-        if (i === 1) txt = v.toFixed(1);
+        if (i === 0 || i === 1) txt = v.toFixed(1);
         else if (i === 2) txt = v.toFixed(2);
         else txt = String(Math.round(v));
         b6nums[i].textContent = txt;

@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lastsnap-app/lastsnap/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/download-v0.1.0%20%C2%B7%20Windows%2010%20%26%2011-18181b?style=flat-square"></a>
+  <a href="https://github.com/mrsayrws/lastsnap/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/download-v0.1.0%20%C2%B7%20Windows%2010%20%26%2011-18181b?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-18181b?style=flat-square"></a>
   <a href="https://www.rust-lang.org"><img alt="Built with Rust" src="https://img.shields.io/badge/built%20with-Rust-18181b?style=flat-square"></a>
-  <a href="https://lastsnap-app.github.io/lastsnap/"><img alt="Website" src="https://img.shields.io/badge/website-lastsnap--app.github.io-18181b?style=flat-square"></a>
+  <a href="https://mrsayrws.github.io/lastsnap/"><img alt="Website" src="https://img.shields.io/badge/website-mrsayrws.github.io-18181b?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -30,9 +30,9 @@ LastSnap replaces the pile of tools you use around a screenshot — Snipping Too
 
 | | |
 |:--|:--|
-| **9.4 MB** app | One native executable written in Rust with eframe/egui. No Electron, Chromium, WebView2 or Python runtime. |
+| **8.9 MB** app | One native executable written in Rust with eframe/egui. No Electron, Chromium, WebView2 or Python runtime. |
 | **0.37 s** Arabic OCR | Measured on a full 1060 × 685 report page — 17 lines of Arabic and English, recognised offline by the OCR engine built into Windows. |
-| **15.3 MB** single-file installer | Per-user install with no admin prompt, optional migration from Snipping Tool and Photos, and a clean uninstaller. |
+| **14.5 MB** single-file installer | System install into `%ProgramFiles%\LastSnap` for every account (or per-user, no admin prompt), Settings inside the Start menu and Windows Settings, optional migration from Snipping Tool and Photos, and a clean uninstaller. |
 | **0** telemetry | No analytics, no auto-updater, no account. Nothing leaves your computer. |
 
 ## Highlights
@@ -43,7 +43,8 @@ LastSnap replaces the pile of tools you use around a screenshot — Snipping Too
 - **Arabic and English, shaped properly.** [Cosmic Text](https://github.com/pop-os/cosmic-text) shapes annotations, inputs and OCR results, so Arabic joins correctly and mixed right-to-left lines read the way they should.
 - **A clipboard you'll actually use.** Every text and image clip lands in a searchable, pinnable history. Press `Ctrl+Shift+V` anywhere for a fast Rust palette — or optionally let LastSnap take over `Ctrl+V`.
 - **Monochrome, made with care.** Hand-painted icons, a custom title bar, crisp dark and light themes, and an interface that stays black, white and grey so your screenshot is the star.
-- **An installer that respects your PC.** Optionally hand Print Screen to LastSnap, adopt LastSnap as your image viewer, remove Windows Snipping Tool or Photos, and uninstall without leftovers.
+- **Stays ready after you close it.** Closing the window keeps LastSnap in the tray so `Ctrl+Shift+S` works like a built-in Windows feature. Turn it off any time in Settings.
+- **An installer that becomes part of Windows.** A single setup installs for every account into `%ProgramFiles%\LastSnap` with one administrator prompt, adds **LastSnap**, **LastSnap Settings** and **Uninstall LastSnap** to Start menu › LastSnap, and registers LastSnap under Windows Settings → Apps → LastSnap (Modify opens LastSnap Settings). Prefer no prompt? Pick **Just me**. Optionally hand Print Screen to LastSnap, adopt LastSnap as your image viewer, remove Windows Snipping Tool or Photos, and uninstall without leftovers.
 
 ## Screenshots
 
@@ -61,7 +62,7 @@ LastSnap replaces the pile of tools you use around a screenshot — Snipping Too
 
 | Setup | Home in light theme |
 |:---:|:---:|
-| ![LastSnap Setup with install location, startup options and optional Windows replacements](docs/assets/screens/installer.png) | ![Home view in light theme](docs/assets/screens/home-light.png) |
+| ![LastSnap Setup with all-users scope, Program Files location, startup options and optional Windows replacements](docs/assets/screens/installer.png) | ![Home view in light theme](docs/assets/screens/home-light.png) |
 
 ## Install
 
@@ -69,19 +70,26 @@ LastSnap v0.1.0 targets 64-bit Windows 10 and Windows 11.
 
 | Download | Size | What it is |
 |:--|:--|:--|
-| **[LastSnap-Setup-0.1.0.exe](https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe)** | 15.3 MB | Recommended. Installs per user to `%LOCALAPPDATA%\Programs\LastSnap`, with shortcuts, startup option, viewer registration and an uninstaller. |
-| [LastSnap.exe](https://github.com/lastsnap-app/lastsnap/releases/latest/download/LastSnap.exe) | 9.4 MB | Portable app. Run it from any folder. |
-| [SHA256SUMS.txt](https://github.com/lastsnap-app/lastsnap/releases/latest/download/SHA256SUMS.txt) | — | SHA-256 checksums for both files. |
+| **[LastSnap-Setup-0.1.0.exe](https://github.com/mrsayrws/lastsnap/releases/latest/download/LastSnap-Setup-0.1.0.exe)** | 14.5 MB | Recommended. Installs for every Windows account into `%ProgramFiles%\LastSnap` with one administrator prompt (pick **Just me** to install per-user into `%LOCALAPPDATA%\Programs\LastSnap` with no prompt), adds LastSnap, LastSnap Settings and Uninstall shortcuts to Start menu › LastSnap, registers in Windows Settings → Apps, and starts quietly in the background. |
+| [LastSnap.exe](https://github.com/mrsayrws/lastsnap/releases/latest/download/LastSnap.exe) | 8.9 MB | Portable app. Run it from any folder. |
+| [SHA256SUMS.txt](https://github.com/mrsayrws/lastsnap/releases/latest/download/SHA256SUMS.txt) | — | SHA-256 checksums for both files. |
 
 > **SmartScreen note:** LastSnap is not code-signed yet, so Windows may show a SmartScreen warning on first launch. Choose **More info → Run anyway**, or verify the SHA-256 checksum first.
 
-The **Install** page in Setup gives you these switches, all optional and explained in plain words:
+The **Install** page in Setup gives you these choices, all optional and explained in plain words:
 
-- launch at startup, keep running in the tray, desktop shortcut;
+- **All users on this PC** (default) — installs into `%ProgramFiles%\LastSnap` for every Windows account, with one administrator prompt; or **Just me** — installs into `%LOCALAPPDATA%\Programs\LastSnap` with no prompt at all;
+- launch at startup, keep running in the background after closing the window, desktop shortcut;
 - **Print Screen key** — Print Screen starts a LastSnap capture while Windows' own snip hotkey is switched off (recommended, and reversible);
 - **`Ctrl+V` clipboard palette** — swap plain paste for LastSnap's palette in every app (`Ctrl+Shift+V` always works either way);
 - **Use LastSnap for images** — adds LastSnap to “Open with”, registers PNG, JPG/JPEG, BMP, WebP and GIF, and offers to open Windows' Default apps page so you can confirm the choice;
 - **Remove Windows Snipping Tool or Photos** — shown only when those Microsoft Store apps are installed, never ticked by default, and never removed silently.
+
+When setup finishes, LastSnap is already running quietly in the background if **Keep running in the background** is on. After that:
+
+- **Start menu › LastSnap** holds **LastSnap**, **LastSnap Settings** and **Uninstall LastSnap** (all-users installs add these for every account).
+- **Windows Settings → Apps → LastSnap → Modify** opens LastSnap Settings; **Uninstall** removes the app for the scope it was installed in.
+- Closing the LastSnap window hides it to the tray instead of quitting, so `Ctrl+Shift+S` keeps working. Switch that off under Settings → Behavior or from the tray menu.
 
 ### Command line
 
@@ -91,10 +99,15 @@ LastSnap.exe --background       # start quietly in the tray
 LastSnap.exe --view=home        # open on Home, Clipboard or Settings
 LastSnap.exe --view=clipboard
 LastSnap.exe --view=settings
+LastSnap.exe --open report.png  # open an image straight in the editor
 ```
 
+If LastSnap is already running, a second launch forwards the request (Settings, Clipboard, an image) to the running copy and brings it to the front.
+
 ```text
-LastSnap-Setup-0.1.0.exe --silent
+LastSnap-Setup-0.1.0.exe --silent                       # Program Files if elevated, otherwise per-user
+LastSnap-Setup-0.1.0.exe --silent --user                # per-user, no admin prompt
+LastSnap-Setup-0.1.0.exe --silent --machine             # all users (asks for administrator permission in the GUI; run elevated for silent)
 LastSnap-Setup-0.1.0.exe --silent --dir "D:\Tools\LastSnap"
 LastSnap-Setup-0.1.0.exe --uninstall --silent
 LastSnap-Setup-0.1.0.exe --uninstall --silent --keep-settings
@@ -102,12 +115,21 @@ LastSnap-Setup-0.1.0.exe --uninstall --silent --keep-settings
 
 | Installer flag | Effect |
 |:--|:--|
-| `--silent`, `--quiet` | Unattended install using the recommended defaults. |
+| `--silent`, `--quiet` | Unattended install using the recommended defaults. Installs for all users when the process is elevated, otherwise only for the current user. |
+| `--machine`, `--all-users` | Install for every Windows account into `%ProgramFiles%\LastSnap`. Without elevation the GUI setup shows a UAC prompt; silent mode exits with code 4. |
+| `--user`, `--current-user` | Install only for your Windows account into `%LOCALAPPDATA%\Programs\LastSnap` — no admin prompt. |
 | `--dir <path>` | Install into a folder of your choice. |
-| `--uninstall` | Remove LastSnap (same as running `Uninstall.exe` from the install folder). |
+| `--no-startup` | Do not add LastSnap to Windows startup. |
+| `--no-tray` | Do not keep LastSnap running in the background and do not auto-start it after setup. |
+| `--no-desktop` | Do not create a desktop shortcut. |
+| `--no-printscreen` | Leave Windows' own Print Screen snip shortcut untouched. |
+| `--ctrl-v` | Also let LastSnap take over `Ctrl+V` for the clipboard palette. |
+| `--no-viewer` | Skip image-viewer registration. |
+| `--remove-snip`, `--remove-photos` | Remove Windows Snipping Tool / Photos when present (never done by default). |
+| `--uninstall` | Remove LastSnap (same as running **Uninstall LastSnap** from Start menu › LastSnap or `Uninstall.exe`). |
 | `--keep-settings` | Keep your settings while uninstalling. |
 
-The uninstaller removes program files, Start Menu and desktop shortcuts, the startup entry, image-viewer registration and registry keys, restores Windows' own Print Screen snip shortcut, and then deletes itself. Settings in `%APPDATA%\LastSnap` are removed too unless you tick **Keep my LastSnap settings**.
+The uninstaller removes program files, the **LastSnap** Start menu folder, the desktop shortcut, the startup entry, image-viewer registration (including App Paths), the Windows Settings entry and registry keys, restores Windows' own Print Screen snip shortcut, and then deletes itself. An all-users uninstall asks for administrator permission once and also cleans up any leftover per-user copy. Settings in `%APPDATA%\LastSnap` are removed too unless you tick **Keep my LastSnap settings**.
 
 ## Keyboard shortcuts
 
@@ -155,14 +177,15 @@ A 30-second, 1080p30 tour of the app — hook, editor, capture-to-text OCR, anno
 
 - [Watch / download `demo.mp4`](docs/assets/demo.mp4) — 1920 × 1080, 30 fps, H.264, 5.1 MB
 - [`docs/assets/demo.gif`](docs/assets/demo.gif) — 960 × 540, 20 fps, 8-second seamless loop used at the top of this page
-- Sources for both are in [`docs/promo/`](docs/promo/) (`launch.html` and `loop.html`; each exposes `window.seek(seconds)` for frame-exact capture)
+- [`docs/assets/social.png`](docs/assets/social.png) — 1280 × 640 social card
+- Sources for all three are in [`docs/promo/`](docs/promo/) (`launch.html`, `loop.html` and `social.html`; each exposes `window.seek(seconds)` for frame-exact capture)
 
 ## Build from source
 
 Requirements: Windows 10/11 x64, the Rust toolchain (stable; built and tested with Rust 1.100) and the Visual Studio Build Tools with the Windows SDK (for the MSVC linker and `rc.exe`).
 
 ```powershell
-git clone https://github.com/lastsnap-app/lastsnap.git
+git clone https://github.com/mrsayrws/lastsnap.git
 cd lastsnap
 cargo build --release
 ```
@@ -201,7 +224,7 @@ cargo run --example mkicon                   # regenerate assets/icon.ico and as
 | Clipboard | `arboard` plus native Win32 image clipboard; text and image history is kept in memory only. |
 | Hotkeys & hook | `global-hotkey` for `Ctrl+Shift+S` / `Ctrl+Shift+V`; a low-level keyboard hook implements the optional Print Screen and `Ctrl+V` takeovers. |
 | Tray & shell | Native Win32 tray icon, `Run` registry entry, and a `LastSnap.Image` ProgID registered for image files. |
-| Installer | Its own small eframe app, with the app executable appended to it by `scripts/pack.ps1`. |
+| Installer | Its own small eframe app, with the app executable appended to it by `scripts/pack.ps1`. Installs all-users (HKLM, Program Files, common Start menu and Public desktop) or per-user (HKCU, AppData), registering `ModifyPath` so Windows Settings → Apps → Modify opens LastSnap Settings. |
 
 ```text
 src/
@@ -227,7 +250,7 @@ scripts/pack.ps1     single-file installer packer
 
 ## Configuration
 
-Settings live in `%APPDATA%\LastSnap\config.json` and are written whenever you change something in the app or Setup.
+Settings live per Windows account in `%APPDATA%\LastSnap\config.json` and are written whenever you change something in the app or Setup. Even for an all-users install, the startup entry (`HKCU\…\Run`) and settings stay per account so LastSnap Settings keeps working without administrator rights.
 
 | Key | Default | Meaning |
 |:--|:--|:--|
@@ -251,7 +274,7 @@ LastSnap makes no network requests: there is no telemetry, no analytics and no a
 
 ## Website & promo
 
-The bilingual (English / Arabic, RTL) website lives in [`docs/`](docs/) and is published with GitHub Pages: **https://lastsnap-app.github.io/lastsnap/**. It has no external fonts, scripts or CDNs. The launch film and README loop are self-contained HTML scenes in [`docs/promo/`](docs/promo/) rendered with headless Chromium and ffmpeg.
+The bilingual (English / Arabic, RTL) website lives in [`docs/`](docs/) and is published with GitHub Pages: **https://mrsayrws.github.io/lastsnap/**. It has no external fonts, scripts or CDNs. The launch film and README loop are self-contained HTML scenes in [`docs/promo/`](docs/promo/) rendered with headless Chromium and ffmpeg.
 
 ## Credits & license
 

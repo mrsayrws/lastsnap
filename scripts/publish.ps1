@@ -9,12 +9,12 @@
 # The token needs these fine-grained permissions on the target repository:
 #   Contents: Read and write, Administration: Read and write,
 #   Pages: Read and write, Workflows: Read and write (optional).
-# If you pass -Owner for a different account/org, update the hard-coded
-# lastsnap-app/lastsnap links in README.md, docs/index.html, docs/app.js and
-# src/lib.rs first.
+# The repository links in README.md, docs/, Cargo.toml and src/ point to
+# mrsayrws/lastsnap. If you pass -Owner for a different account/org, update
+# those links first.
 
 param(
-    [string]$Owner = "lastsnap-app",
+    [string]$Owner = "mrsayrws",
     [string]$Repo = "lastsnap",
     [string]$Tag = "v0.1.0",
     [string]$ReleaseName = "LastSnap v0.1.0",
@@ -60,8 +60,8 @@ function Get-Status($err) {
 $me = Invoke-GH GET "/user"
 Write-Host "Authenticated as $($me.login)"
 
-if ($Owner -ne "lastsnap-app" -or $Repo -ne "lastsnap") {
-    Write-Warning "Publishing to $Owner/$Repo, but the app, website and README link to lastsnap-app/lastsnap. Update those links before releasing."
+if ($Owner -ne "mrsayrws" -or $Repo -ne "lastsnap") {
+    Write-Warning "Publishing to $Owner/$Repo, but the app, website and README link to mrsayrws/lastsnap. Update those links before releasing."
 }
 
 # ------------------------------------------------------------------- repo ---
@@ -128,23 +128,24 @@ LastSnap is a native Rust screenshot, annotation and OCR tool for Windows 10 and
 
 | File | Size | What it is |
 |:--|:--|:--|
-| ``LastSnap-Setup-0.1.0.exe`` | 15.3 MB | Installer - per-user, no admin prompt, optional Windows replacements, clean uninstall. |
-| ``LastSnap.exe`` | 9.4 MB | Portable app - run it from any folder. |
+| ``LastSnap-Setup-0.1.0.exe`` | 14.5 MB | Installer - installs for all users into Program Files (one admin prompt, or pick Just me for a per-user install with no prompt), adds LastSnap Settings to the Start menu and Windows Settings, runs in the background, optional Windows replacements, clean uninstall. |
+| ``LastSnap.exe`` | 8.9 MB | Portable app - run it from any folder. |
 | ``SHA256SUMS.txt`` | - | SHA-256 checksums for both files. |
 
 ## Highlights
 
+- **Installed like a Windows feature:** all-users install into ``%ProgramFiles%\LastSnap``, Start menu folder with **LastSnap**, **LastSnap Settings** and **Uninstall LastSnap**, Windows Settings > Apps > LastSnap > Modify opens LastSnap Settings, and LastSnap keeps running in the background after closing its window so ``Ctrl+Shift+S`` is always ready.
 - Global ``Ctrl+Shift+S`` region capture with a dimmed overlay, live pixel dimensions and a dedicated editor window.
 - Annotation: pen, arrow, rectangle, ellipse, highlight, pixel blur, numbered step badges, crop and shaped Arabic/English text, with 40-step undo/redo.
 - OCR through Windows.Media.Ocr: every language installed in Windows, auto language selection, 0.37 s for a full Arabic report page on the test machine, copyable OCR boxes.
 - Searchable clipboard history and a ``Ctrl+Shift+V`` palette - optionally take over ``Ctrl+V``.
-- Clipboard palette, image viewer registration, optional Print Screen takeover, and removal of Windows Snipping Tool / Photos when they are installed (never silently).
+- Image viewer registration, optional Print Screen takeover, optional Ctrl+V clipboard palette, and removal of Windows Snipping Tool / Photos when they are installed (never silently).
 - Native Rust + eframe/egui + Win32 GDI. No Electron, no browser runtime, no telemetry.
 
 ## Notes
 
 - The build is not code-signed yet, so Windows SmartScreen may warn on first launch. Choose **More info -> Run anyway**, or compare the SHA-256 checksum first.
-- Website: https://lastsnap-app.github.io/lastsnap/
+- Website: https://$($Owner.ToLower()).github.io/$Repo/
 - Source, issues and the launch film: https://github.com/$Owner/$Repo
 
 **License:** MIT
