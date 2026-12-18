@@ -1791,20 +1791,20 @@ impl SetupApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(pal.bg).inner_margin(egui::Margin::symmetric(40, 0)))
             .show(ctx, |ui| {
-                ui.add_space(54.0);
+                ui.add_space(28.0);
                 if ok {
-                    let (circle, _) = ui.allocate_exact_size(vec2(76.0, 76.0), Sense::hover());
-                    ui.painter().circle_filled(circle.center(), 38.0, pal.inverse_bg);
+                    let (circle, _) = ui.allocate_exact_size(vec2(68.0, 68.0), Sense::hover());
+                    ui.painter().circle_filled(circle.center(), 34.0, pal.inverse_bg);
                     paint_icon(
                         ui.painter(),
-                        Rect::from_center_size(circle.center(), vec2(34.0, 34.0)),
+                        Rect::from_center_size(circle.center(), vec2(30.0, 30.0)),
                         Icon::Check,
                         pal.inverse_text,
                         pal.inverse_bg,
                     );
-                    ui.add_space(18.0);
-                    ui.label(RichText::new("LastSnap is ready").font(theme::bold(28.0)).color(pal.text));
-                    ui.add_space(4.0);
+                    ui.add_space(12.0);
+                    ui.label(RichText::new("LastSnap is ready").font(theme::bold(27.0)).color(pal.text));
+                    ui.add_space(2.0);
                     ui.label(
                         RichText::new(format!(
                             "Version {} is installed for {} in",
@@ -1819,8 +1819,8 @@ impl SetupApp {
                             .font(theme::mono(12.0))
                             .color(pal.text),
                     );
-                    ui.add_space(22.0);
-                    card_frame(&pal, 16, 16).show(ui, |ui| {
+                    ui.add_space(14.0);
+                    card_frame(&pal, 12, 12).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         let mut rows: Vec<(Icon, String)> = Vec::new();
                         rows.push((
@@ -1860,22 +1860,21 @@ impl SetupApp {
                         }
                         for (ic, line) in rows {
                             ui.horizontal(|ui| {
-                                let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
-                                ui.painter().rect_filled(r, CornerRadius::same(8), pal.panel_soft);
+                                let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
+                                ui.painter().rect_filled(r, CornerRadius::same(7), pal.panel_soft);
                                 paint_icon(
                                     ui.painter(),
-                                    Rect::from_center_size(r.center(), vec2(14.0, 14.0)),
+                                    Rect::from_center_size(r.center(), vec2(13.0, 13.0)),
                                     ic,
                                     pal.text,
                                     pal.panel_soft,
                                 );
                                 ui.add_space(4.0);
-                                ui.label(RichText::new(line).font(regular(12.5)).color(pal.text_secondary));
+                                ui.label(RichText::new(line).font(regular(12.0)).color(pal.text_secondary));
                             });
-                            ui.add_space(6.0);
                         }
                     });
-                    ui.add_space(16.0);
+                    ui.add_space(10.0);
                     let mut launch = self.launch_after;
                     if check_row(ui, &pal, "Open LastSnap now", &mut launch) {
                         self.launch_after = launch;
