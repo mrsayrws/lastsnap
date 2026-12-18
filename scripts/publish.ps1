@@ -112,8 +112,13 @@ try {
 
     Write-Host "Pushing main to $Owner/$Repo ..."
     $pushUrl = "https://x-access-token:$token@github.com/$Owner/$Repo.git"
+    # git writes progress and "To https://..." to stderr; keep that from
+    # tripping $ErrorActionPreference = Stop and rely on the exit code instead.
+    $ErrorActionPreference = "Continue"
     git push $pushUrl "HEAD:refs/heads/main" 2>&1 | ForEach-Object { $_ -replace [regex]::Escape($token), "***" } | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "git push failed." }
+    $pushCode = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($pushCode -ne 0) { throw "git push failed." }
 } finally {
     Pop-Location
 }
